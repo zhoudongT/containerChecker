@@ -33,7 +33,9 @@ namespace ContainerMeasurementSystem
     };
 
     [Serializable]
-    public struct Setting {
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    public struct Setting
+    {
         //平面拟合
         public float backDistanceThreshold;
         public int backMaxIterations;
@@ -60,9 +62,11 @@ namespace ContainerMeasurementSystem
         public int alignedAndOrdered;
         public float fixLength;
         public float fixWidth;
-        public float topMargin;
-        public float bottomMargin;
-    };
+        public float topMarginLength;
+        public float topMarginWidth;
+        public float bottomMarginLength;
+        public float bottomMarginWidth;
+    }
 
     [Serializable]
     public struct RearInfo
@@ -257,8 +261,10 @@ namespace ContainerMeasurementSystem
             setting.alignedAndOrdered = 0;
             setting.fixLength = 0.0f;
             setting.fixWidth = 0.0f;
-            setting.topMargin = 20.0f;
-            setting.bottomMargin = 65.0f;
+            setting.topMarginLength = 40.0f;
+            setting.topMarginWidth = 20.0f;
+            setting.bottomMarginLength = 75.0f;
+            setting.bottomMarginWidth = 55.0f;
 
             if (File.Exists(filePath))
             {
@@ -279,8 +285,10 @@ namespace ContainerMeasurementSystem
                 setting.alignedAndOrdered = ReadInt(ini, "Param", "alignedAndOrdered", setting.alignedAndOrdered);
                 setting.fixLength = ReadFloat(ini, "Param", "fixLength", setting.fixLength);
                 setting.fixWidth = ReadFloat(ini, "Param", "fixWidth", setting.fixWidth);
-                setting.topMargin = ReadFloat(ini, "Param", "topMargin", 20.0f);
-                setting.bottomMargin = ReadFloat(ini, "Param", "bottomMargin", 65.0f);
+                setting.topMarginLength = ReadFloat(ini, "Param", "topMarginLength", 40.0f);
+                setting.topMarginWidth = ReadFloat(ini, "Param", "topMarginWidth", 20.0f);
+                setting.bottomMarginLength = ReadFloat(ini, "Param", "bottomMarginLength", 75.0f);
+                setting.bottomMarginWidth = ReadFloat(ini, "Param", "bottomMarginWidth", 55.0f);
 
                 rearInfoBack.left = ReadInt(ini, "BackROI", "left", 0);
                 rearInfoBack.top = ReadInt(ini, "BackROI", "top", 0);
@@ -350,8 +358,10 @@ namespace ContainerMeasurementSystem
             ini.WriteValue("Param", "alignedAndOrdered", setting.alignedAndOrdered + "");
             ini.WriteValue("Param", "fixLength", setting.fixLength + "");
             ini.WriteValue("Param", "fixWidth", setting.fixWidth + "");
-            ini.WriteValue("Param", "topMargin", setting.topMargin.ToString(CultureInfo.InvariantCulture));
-            ini.WriteValue("Param", "bottomMargin", setting.bottomMargin.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("Param", "topMarginLength", setting.topMarginLength.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("Param", "topMarginWidth", setting.topMarginWidth.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("Param", "bottomMarginLength", setting.bottomMarginLength.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("Param", "bottomMarginWidth", setting.bottomMarginWidth.ToString(CultureInfo.InvariantCulture));
 
 
 
