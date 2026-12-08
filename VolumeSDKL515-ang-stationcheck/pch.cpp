@@ -18,6 +18,7 @@ using namespace pcl;
 using pcl_ptr = pcl::PointCloud<pcl::PointXYZ>::Ptr;
 
 AS_CAM_PTR newdev = nullptr;
+static bool g_devFromList = false;
 static AppState g_appState = AppState_Uninit;
 static int32_t g_autoReconnect = 1;
 
@@ -208,6 +209,7 @@ Point convertCloudToDepth(double x, double y, double z)
 }
 void onDetached(AS_CAM_ATTR_S *attr, void *privateData)
 {
+	g_devFromList = false;
 	if (newdev == nullptr) return;
 	int ret = 0;
 	AS_CAM_ATTR_S t_attr;
@@ -358,8 +360,11 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 		pass.setFilterLimits(heightTemp - cantainrHeight - filterHeightUpper, heightTemp);  // 设置Z轴上的范围，例如从0到1米
 		pass.filter(*cloud_filteredinside);
 
-		pass.setFilterLimits(0, heightTemp - cantainrHeight - heightFilter);  // 设置Z轴上的范围，例如从0到1米
-		pass.filter(*cloud_filteredupper);
+		float upperZLimit = heightTemp - cantainrHeight - heightFilter;
+		if (upperZLimit > 10.0f) {
+			pass.setFilterLimits(10.0f, upperZLimit);
+			pass.filter(*cloud_filteredupper);
+		}
 
 		pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_out_filtered(new pcl::PointCloud<pcl::PointXYZ>);
 
@@ -434,6 +439,26 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 
 			cv::Size2f newSize(minRect.size.width * scaleX, minRect.size.height * scaleY);
 			cv::RotatedRect newRotatedRect(minRect.center, newSize, minRect.angle);
+			pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_upper_inside(new pcl::PointCloud<pcl::PointXYZ>());
+			for (const auto& point : cloud_filteredupper->points) {
+				if (isPointInRotatedRect(Point2f(point.x, point.y), newRotatedRect)) {
+					cloud_upper_inside->push_back(point);
+				}
+			}
+			pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_upper_clean;
+			if (!cloud_upper_inside->empty()
+				&& outlierRemovalRadiusSearch > 0.0f
+				&& outlierRemovalMinNeighborsInRadius > 0) {
+				cloud_upper_clean.reset(new pcl::PointCloud<pcl::PointXYZ>());
+				pcl::RadiusOutlierRemoval<pcl::PointXYZ> upperOutrem;
+				upperOutrem.setInputCloud(cloud_upper_inside);
+				upperOutrem.setRadiusSearch(outlierRemovalRadiusSearch);
+				upperOutrem.setMinNeighborsInRadius(outlierRemovalMinNeighborsInRadius);
+				upperOutrem.filter(*cloud_upper_clean);
+			}
+			else {
+				cloud_upper_clean = cloud_upper_inside;
+			}
 
 			for (int j = 0; j < cloud_filteredinside->points.size(); ++j) {
 				bool inside = isPointInRotatedRect(Point2f(cloud_filteredinside->points[j].x, cloud_filteredinside->points[j].y), newRotatedRect);
@@ -474,7 +499,7 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 			containerInfo->centerRGBX = cxrgb;
 			containerInfo->centerRGBY = cyrgb;
 			containerInfo->highCheckPoints = heightAddCount;
-			containerInfo->highFlag = (cloud_filteredupper->points.size() > heightAlarmCount);
+			containerInfo->highFlag = (cloud_upper_clean->points.size() > static_cast<size_t>(std::max(0, heightAlarmCount)));
 
 			pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_XBTOP(new pcl::PointCloud<pcl::PointXYZ>());
 			transformed_cloud_XBTOP->width = 1;
@@ -547,8 +572,8 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 
 			pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_XB(new pcl::PointCloud<pcl::PointXYZ>());
 
-			for (int j = 0; j < cloud_filteredupper->points.size(); ++j) {
-				transformed_cloud_XB->push_back(cloud_filteredupper->points[j]);
+			for (const auto& point : cloud_upper_clean->points) {
+				transformed_cloud_XB->push_back(point);
 			}
 			pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_XE(new pcl::PointCloud<pcl::PointXYZ>());
 			pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_YE(new pcl::PointCloud<pcl::PointXYZ>());
@@ -977,6 +1002,7 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 
 void onAttached(AS_CAM_ATTR_S *attr, void *privateData)
 {
+	g_devFromList = false;
 	int ret = AS_SDK_CreateCamHandle(newdev, attr);
 	if (ret != 0) {
 		EmitEvent(-2, "CREATE_HANDLE_FAILED");
@@ -1117,6 +1143,7 @@ SIEANS_STATUS AppConnectByList(void)
 		return -1;
 	}
 	newdev = devList.front();
+	g_devFromList = true;
 	std::string filename = (alignedAndOrdered == 1) ? "AlignedAndOrdered.json" : "NotAlignedAndOrdered.json";
 	int ret = AS_SDK_OpenCamera(newdev, filename.c_str());
 	if (ret < 0) {
@@ -1124,6 +1151,16 @@ SIEANS_STATUS AppConnectByList(void)
 		ret = AS_SDK_OpenCamera(newdev, filename.c_str());
 	}
 	if (ret < 0) {
+		AS_SDK_StopStream(newdev, 0);
+		AS_SDK_CloseCamera(newdev);
+		if (g_devFromList) {
+			AS_SDK_FreeCameraList(devList);
+			devList.clear();
+			g_devFromList = false;
+		}
+		else {
+			AS_SDK_DestoryCamHandle(newdev);
+		}
 		newdev = nullptr;
 		EmitEvent(-2, "OPEN_CAMERA_FAILED");
 		return -1;
@@ -1137,16 +1174,32 @@ SIEANS_STATUS AppConnectByList(void)
 	ret = AS_SDK_RegisterStreamCallback(newdev, &streamCallback);
 	if (ret != 0) {
 		EmitEvent(-2, "REGISTER_STREAM_CB_FAILED");
+		AS_SDK_StopStream(newdev, 0);
 		AS_SDK_CloseCamera(newdev);
-		AS_SDK_DestoryCamHandle(newdev);
+		if (g_devFromList) {
+			AS_SDK_FreeCameraList(devList);
+			devList.clear();
+			g_devFromList = false;
+		}
+		else {
+			AS_SDK_DestoryCamHandle(newdev);
+		}
 		newdev = nullptr;
 		return -1;
 	}
 	ret = AS_SDK_StartStream(newdev, 0);
 	if (ret < 0) {
 		EmitEvent(-2, "START_STREAM_FAILED");
+		AS_SDK_StopStream(newdev, 0);
 		AS_SDK_CloseCamera(newdev);
-		AS_SDK_DestoryCamHandle(newdev);
+		if (g_devFromList) {
+			AS_SDK_FreeCameraList(devList);
+			devList.clear();
+			g_devFromList = false;
+		}
+		else {
+			AS_SDK_DestoryCamHandle(newdev);
+		}
 		newdev = nullptr;
 		return -1;
 	}
@@ -1161,7 +1214,14 @@ SIEANS_STATUS AppDisconnect(void)
 	if (newdev != nullptr) {
 		AS_SDK_StopStream(newdev, 0);
 		AS_SDK_CloseCamera(newdev);
-		AS_SDK_DestoryCamHandle(newdev);
+		if (g_devFromList) {
+			AS_SDK_FreeCameraList(devList);
+			devList.clear();
+			g_devFromList = false;
+		}
+		else {
+			AS_SDK_DestoryCamHandle(newdev);
+		}
 		newdev = nullptr;
 	}
 	g_appState = AppState_Inited;
@@ -1212,10 +1272,20 @@ SIEANS_STATUS AppRelease(void)
 	if (newdev != nullptr) {
 		AS_SDK_StopStream(newdev, 0);
 		AS_SDK_CloseCamera(newdev);
-		AS_SDK_DestoryCamHandle(newdev);
+		if (g_devFromList) {
+			AS_SDK_FreeCameraList(devList);
+			devList.clear();
+			g_devFromList = false;
+		}
+		else {
+			AS_SDK_DestoryCamHandle(newdev);
+		}
 		newdev = nullptr;
 	}
-	AS_SDK_FreeCameraList(devList);
+	if (!devList.empty()) {
+		AS_SDK_FreeCameraList(devList);
+		devList.clear();
+	}
 	AS_SDK_Deinit();
 	g_appState = AppState_Uninit;
 	EmitEvent(999, "CAMERA_DISPOSE_SUCCESS");
