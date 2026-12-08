@@ -90,12 +90,6 @@ static boost::mutex g_depthBoxPointsMutex;
 static std::vector<cv::Point> g_rgbHighPoints;
 static boost::mutex g_rgbHighPointsMutex;
 
-// safeLeftUp 对应的点云 3D 边界（取背景时从四角点云更新），体积测量时用于判断是否超出 ROI
-static float g_safeROI_minX = 0.f, g_safeROI_maxX = 0.f;
-static float g_safeROI_minY = 0.f, g_safeROI_maxY = 0.f;
-static float g_safeROI_minZ = 0.f, g_safeROI_maxZ = 0.f;
-static bool g_safeROI_valid = false;
-
 Eigen::Affine3f transform_beginX = Eigen::Affine3f::Identity();
 Eigen::Affine3f transform_beginY = Eigen::Affine3f::Identity();
 Eigen::Affine3f transform_endX = Eigen::Affine3f::Identity();
@@ -399,21 +393,6 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 		float realHeight = 0.00;
 		pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_out_filteredfilter(new pcl::PointCloud<pcl::PointXYZ>);
 		if (hullContour.size() > 0) {
-			// 测量前检查点云是否在 safe ROI 点云边界内，超出则返回异常
-			if (g_safeROI_valid) {
-				float mminX = 1e30f, mmaxX = -1e30f, mminY = 1e30f, mmaxY = -1e30f, mminZ = 1e30f, mmaxZ = -1e30f;
-				for (const auto& pt : cloud_out_filtered->points) {
-					mminX = std::min(mminX, pt.x); mmaxX = std::max(mmaxX, pt.x);
-					mminY = std::min(mminY, pt.y); mmaxY = std::max(mmaxY, pt.y);
-					mminZ = std::min(mminZ, pt.z); mmaxZ = std::max(mmaxZ, pt.z);
-				}
-				if (mminX < g_safeROI_minX || mmaxX > g_safeROI_maxX ||
-					mminY < g_safeROI_minY || mmaxY > g_safeROI_maxY ||
-					mminZ < g_safeROI_minZ || mmaxZ > g_safeROI_maxZ) {
-					callbackevent(401, "EXCEED_MEASURE_ROI");
-					return nullptr;
-				}
-			}
 			minRect = minAreaRect(hullContour);
 			realWidth = minRect.size.width;
 			realHeight = minRect.size.height;
@@ -674,35 +653,9 @@ bool deleteFile(const std::string& path) {
 	return (std::remove(path.c_str()) == 0);
 }
 
-// 根据 safeLeftUp 图像四角，从点云中取对应 3D 点并更新 safe ROI 点云边界
-static void UpdateSafeROIPointCloudBounds(const float* raw_data, int width, int height) {
-	int x0 = std::max(0, std::min(safeLeftUp.x, width - 1));
-	int y0 = std::max(0, std::min(safeLeftUp.y, height - 1));
-	int x1 = std::max(0, std::min(safeLeftUp.x + safeImageWidth, width - 1));
-	int y1 = std::max(0, std::min(safeLeftUp.y + safeImageHeight, height - 1));
-	float minX = 1e30f, maxX = -1e30f, minY = 1e30f, maxY = -1e30f, minZ = 1e30f, maxZ = -1e30f;
-	auto add = [&](int j, int i) {
-		int idx = (i * width + j) * 3;
-		float x = raw_data[idx], y = raw_data[idx + 1], z = raw_data[idx + 2];
-		if (z > 1e-6f && z < 1e6f) {
-			minX = std::min(minX, x); maxX = std::max(maxX, x);
-			minY = std::min(minY, y); maxY = std::max(maxY, y);
-			minZ = std::min(minZ, z); maxZ = std::max(maxZ, z);
-		}
-	};
-	add(x0, y0); add(x1, y0); add(x1, y1); add(x0, y1);
-	if (minX <= maxX && minY <= maxY && minZ <= maxZ) {
-		g_safeROI_minX = minX; g_safeROI_maxX = maxX;
-		g_safeROI_minY = minY; g_safeROI_maxY = maxY;
-		g_safeROI_minZ = minZ; g_safeROI_maxZ = maxZ;
-		g_safeROI_valid = true;
-	}
-}
-
 bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, pcl::PointCloud<pcl::PointXYZ>::Ptr output_cloud) {
 	if (raw_data == nullptr || width <= 0 || height <= 0 || output_cloud == nullptr) return false;
 	heightTempFirstFlag = true;
-	UpdateSafeROIPointCloudBounds(raw_data, width, height);
 	if (!initBack) {
 		deleteFile("background.ply");
 	}
