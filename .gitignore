@@ -1,0 +1,33 @@
+﻿# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]in/
+[Oo]bj/
+packages/
+.vs/
+
+# Visual Studio / MSVC artifacts
+*.user
+*.suo
+*.pdb
+*.obj
+*.iobj
+*.ipdb
+*.tlog
+*.log
+*.pch
+*.idb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+
+# Archives & large point clouds
+*.zip
+*.rar
+*.7z
+*.ply
+*.pcd
