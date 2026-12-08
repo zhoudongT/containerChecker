@@ -294,7 +294,6 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 	}
 
 	pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud(new pcl::PointCloud<pcl::PointXYZ>());
-	pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_2(new pcl::PointCloud<pcl::PointXYZ>());
 	pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_20(new pcl::PointCloud<pcl::PointXYZ>());
 	pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_filtered(new pcl::PointCloud<pcl::PointXYZ>());
 	pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_filteredinside(new pcl::PointCloud<pcl::PointXYZ>());
@@ -311,8 +310,8 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 	// 遍历所有点，找到每个栅格的最高点
 	for (const auto& point : *transformed_cloud_20) {
 		// 计算点所在的栅格索引
-		int ix = static_cast<int>(point.x / leaf_size);
-		int iy = static_cast<int>(point.y / leaf_size);
+		int ix = static_cast<int>(std::floor(point.x / leaf_size));
+		int iy = static_cast<int>(std::floor(point.y / leaf_size));
 
 		// 检查该栅格是否已有点，或者当前点是否更高
 		auto key = std::make_pair(ix, iy);
@@ -330,15 +329,9 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 	top_view_cloud->width = static_cast<uint32_t>(top_view_cloud->size());
 	top_view_cloud->height = 1;
 	top_view_cloud->is_dense = true;
-	// VoxelGrid滤波器
-	pcl::VoxelGrid<pcl::PointXYZ> vg;
-	vg.setInputCloud(top_view_cloud);
-	vg.setLeafSize(leaf_size, leaf_size, leaf_size);
-	vg.filter(*transformed_cloud_2);
-
 	// 创建PassThrough过滤器对象
 	pcl::PassThrough<pcl::PointXYZ> pass;
-	pass.setInputCloud(transformed_cloud_2);
+	pass.setInputCloud(top_view_cloud);
 	pass.setFilterFieldName("z");  // 设置过滤轴为Z轴
 	pass.setFilterLimits(heightTemp - cantainrHeight - filterHeightUpper, heightTemp - cantainrHeight + filterHeightDown);  // 设置Z轴上的范围，例如从0到1米
 	// pass.setFilterLimitsNegative (true);  // 如果想要获取范围外的点云，设为true
