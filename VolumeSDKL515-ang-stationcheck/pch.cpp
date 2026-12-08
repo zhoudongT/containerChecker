@@ -267,14 +267,6 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 
 	clock_t start = clock();
 	output_cloud.clear();
-	{
-		boost::lock_guard<boost::mutex> lock(g_depthBoxPointsMutex);
-		g_depthBoxPoints.clear();
-	}
-	{
-		boost::lock_guard<boost::mutex> lock(g_rgbHighPointsMutex);
-		g_rgbHighPoints.clear();
-	}
 	const int safeStartX = std::max(0, std::min(widthImage, safeLeftUp.x));
 	const int safeStartY = std::max(0, std::min(heightImage, safeLeftUp.y));
 	const int safeEndX = static_cast<int>(std::max<int64_t>(0, std::min<int64_t>(
@@ -620,9 +612,25 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 			containerInfo->timeout = (double)(clock() - start);
 			return containerInfo;
 		} else {
+			{
+				boost::lock_guard<boost::mutex> lock(g_depthBoxPointsMutex);
+				g_depthBoxPoints.clear();
+			}
+			{
+				boost::lock_guard<boost::mutex> lock(g_rgbHighPointsMutex);
+				g_rgbHighPoints.clear();
+			}
 			EmitEvent(400, "CANTAINER_EMPTY");
 		}
 	} else {
+		{
+			boost::lock_guard<boost::mutex> lock(g_depthBoxPointsMutex);
+			g_depthBoxPoints.clear();
+		}
+		{
+			boost::lock_guard<boost::mutex> lock(g_rgbHighPointsMutex);
+			g_rgbHighPoints.clear();
+		}
 		EmitEvent(400, "NO_CANTAINER");
 	}
 	return nullptr;
@@ -942,9 +950,9 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 			if (!rgbHighPoints.empty()) {
 				Mat overlay = rgbImage.clone();
 				for (const cv::Point& highPoint : rgbHighPoints) {
-					circle(overlay, highPoint, 3, Scalar(0, 0, 255), -1);
+					circle(overlay, highPoint, 4, Scalar(0, 0, 255), -1);
 				}
-				addWeighted(overlay, 0.3, rgbImage, 0.7, 0, rgbImage);
+				addWeighted(overlay, 0.55, rgbImage, 0.45, 0, rgbImage);
 			}
 		}
 		if (getcolor && callbackcolor) {
