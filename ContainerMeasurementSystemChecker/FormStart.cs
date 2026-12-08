@@ -1,24 +1,9 @@
-﻿using RestSharp;
+﻿using ContainerMeasurementSystem.Properties;
 using SieansCommon;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Text;
-using System.Linq;
-using System.Net.Http.Headers;
-using System.Net.Http;
-using System.Net;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows.Forms;
-using Vanara.PInvoke;
-using ContainerMeasurementSystem.Properties;
 using System.IO;
-using System.Data.SqlTypes;
+using System.Windows.Forms;
 
 namespace ContainerMeasurementSystem
 {
@@ -93,46 +78,63 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        /// <summary>把 SDK 连接状态切回 UI 线程并更新按钮状态。</summary>
         private void ThreadStateReceived(bool connected, object objValue)
         {
-            if (this.IsHandleCreated)
+            if (!this.IsHandleCreated || this.IsDisposed || this.Disposing)
             {
-                if (this.InvokeRequired)
+                return;
+            }
+
+            if (this.InvokeRequired)
+            {
+                try
                 {
                     Action<bool, object> dlgt = ThreadStateReceived;
                     this.BeginInvoke(dlgt, new object[] { connected, objValue });
                 }
-                else
+                catch (InvalidOperationException)
                 {
-                    this.BeginInvoke((EventHandler)delegate
-                    {
-                        if (connected)
-                        {
-                            alertMessage.Icon = AntdUI.TType.Success;
-                            btnStart.Enabled = false;
-                            btnStop.Enabled = true;
-                        }
-                    });
+                    return;
                 }
+                return;
+            }
+
+            if (connected)
+            {
+                alertMessage.Icon = AntdUI.TType.Success;
+                btnStart.Enabled = false;
+                btnStop.Enabled = true;
             }
         }
         String messageCode = "";
         ResultVolume volune = new ResultVolume();
+
+        /// <summary>把 SDK 数据切回 UI 线程，并接管或释放回调传入的 Bitmap。</summary>
         private void ThreadDataInterpreted(int type, object objData)
         {
-            if (this.IsHandleCreated)
+            if (!this.IsHandleCreated || this.IsDisposed || this.Disposing)
             {
-                if (this.InvokeRequired)
+                DisposeImageData(type, objData);
+                return;
+            }
+
+            if (this.InvokeRequired)
+            {
+                try
                 {
                     Action<int, object> dlgt = ThreadDataInterpreted;
                     this.BeginInvoke(dlgt, new object[] { type, objData });
                 }
-                else
+                catch (InvalidOperationException)
                 {
-                    this.BeginInvoke((EventHandler)delegate
-                    {
-                        try
-                        {
+                    DisposeImageData(type, objData);
+                }
+                return;
+            }
+
+            try
+            {
                             if (type > 99)
                             {
                                 if (type == 300)
@@ -202,11 +204,11 @@ namespace ContainerMeasurementSystem
                                     if (Math.Abs(RunMain.CantianerLength - length) >= 8 || Math.Abs(RunMain.CantianerWidth - width) >= 8)
                                     {
                                         alertMessage.Icon = AntdUI.TType.Error;
+                                        lblWarn.Text = "超高";
+                                        lblWarn.ForeColor = Color.Red;
+                                        lblSize.Text = Math.Round(containerInfo.length, 0) + " x " + Math.Round(containerInfo.width, 0);
                                         volune.volume = 0;
-                                        volune.length = 0;
-                                        volune.width = 0;
-                                        volune.height = 0;
-                                        uploadmeasure("OVER_HEIGHT", Math.Round(containerInfo.volume, 1) + "");
+                                        uploadmeasure("OVER_HEIGHT", "0");
                                     }
                                     else
                                     {
@@ -231,98 +233,53 @@ namespace ContainerMeasurementSystem
                             }
                             else
                             {
-                                if (dispDepthType)
+                                Bitmap bitmap = objData as Bitmap;
+                                if (bitmap != null)
                                 {
-                                    if (type == 1)
+                                    bool shouldDisplay = (dispDepthType && type == 1)
+                                        || (!dispDepthType && type == 2);
+                                    if (!shouldDisplay)
                                     {
-                                        Bitmap bpm = objData as Bitmap;
-                                        if (bpm != null)
-                                        {
-                                            try
-                                            {
-                                                // 释放旧的图片资源
-                                                var oldImage = pictOnline.Image;
-                                                
-                                                using (Graphics g = Graphics.FromImage(bpm))
-                                                using (Font drawFont = new Font("simhei", 12F, System.Drawing.FontStyle.Bold))
-                                                using (Pen pen = new Pen(Color.Blue, 3))
-                                                using (GraphicsPath myPathTop = new GraphicsPath())
-                                                using (SolidBrush drawBrush = new SolidBrush(Color.Blue))
-                                                {
-                                                    pen.DashStyle = DashStyle.Solid;
-                                                    g.SmoothingMode = SmoothingMode.HighQuality;//去掉锯齿
-                                                    g.CompositingQuality = CompositingQuality.HighQuality;//合成图像的质量
-                                                    g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;//去掉文字的锯齿
-                                                }
+                                        bitmap.Dispose();
+                                        return;
+                                    }
 
-                                                pictOnline.Image = bpm;
-                                                
-                                                // 释放旧图片
-                                                if (oldImage != null && oldImage != bpm)
-                                                {
-                                                    oldImage.Dispose();
-                                                }
-                                            }
-                                            catch (Exception err)
-                                            {
-                                                System.Diagnostics.Debug.WriteLine($"处理深度图像时发生错误: {err}");
-                                                // 如果处理失败，释放bitmap
-                                                bpm?.Dispose();
-                                            }
+                                    try
+                                    {
+                                        Image oldImage = pictOnline.Image;
+                                        pictOnline.Image = bitmap;
+                                        if (oldImage != null && oldImage != bitmap)
+                                        {
+                                            oldImage.Dispose();
                                         }
                                     }
-                                } else {
-                                    if (type == 2)
+                                    catch (Exception ex)
                                     {
-                                        Bitmap bpm = objData as Bitmap;
-                                        if (bpm != null)
-                                        {
-                                            try
-                                            {
-                                                // 释放旧的图片资源
-                                                var oldImage = pictOnline.Image;
-                                                
-                                                using (Graphics g = Graphics.FromImage(bpm))
-                                                using (Font drawFont = new Font("simhei", 12F, System.Drawing.FontStyle.Bold))
-                                                using (Pen pen = new Pen(Color.Blue, 3))
-                                                using (GraphicsPath myPathTop = new GraphicsPath())
-                                                using (SolidBrush drawBrush = new SolidBrush(Color.Blue))
-                                                {
-                                                    pen.DashStyle = DashStyle.Solid;
-                                                    g.SmoothingMode = SmoothingMode.HighQuality;//去掉锯齿
-                                                    g.CompositingQuality = CompositingQuality.HighQuality;//合成图像的质量
-                                                    g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;//去掉文字的锯齿
-                                                }
-
-                                                pictOnline.Image = bpm;
-                                                
-                                                // 释放旧图片
-                                                if (oldImage != null && oldImage != bpm)
-                                                {
-                                                    oldImage.Dispose();
-                                                }
-                                            }
-                                            catch (Exception err)
-                                            {
-                                                System.Diagnostics.Debug.WriteLine($"处理彩色图像时发生错误: {err}");
-                                                // 如果处理失败，释放bitmap
-                                                bpm?.Dispose();
-                                            }
-                                        }
+                                        System.Diagnostics.Debug.WriteLine("处理图像时发生错误: " + ex);
+                                        bitmap.Dispose();
                                     }
                                 }
                             }
-                        }
-                        catch (Exception err)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"ThreadDataInterpreted处理数据时发生错误: {err}");
-                        }
-                        // 移除频繁的GC.Collect()调用，让GC自动管理内存
-                        // GC.Collect();
-                    });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("ThreadDataInterpreted处理数据时发生错误: " + ex);
+            }
+        }
+
+        /// <summary>在界面无法接收回调时释放 SDK 创建的图像对象。</summary>
+        private static void DisposeImageData(int type, object objData)
+        {
+            if (type == 1 || type == 2)
+            {
+                Bitmap bitmap = objData as Bitmap;
+                if (bitmap != null)
+                {
+                    bitmap.Dispose();
                 }
             }
         }
+
         private void btnStart_Click(object sender, EventArgs e)
         {
             sieansVolumeSDK.ConnectCamera("");
@@ -360,36 +317,7 @@ namespace ContainerMeasurementSystem
 
             _uploader.Update(payload);  // O(1) 引用替换，立即返回，不卡 UI
         }
-        //DateTime latuploadtime = DateTime.Now;
-        //bool uploadalready = true;
-        //void uploadmeasure(String errorCode,String Volume) {
-        //    try
-        //    {
-        //        if (latuploadtime.AddMilliseconds(1000) < DateTime.Now && uploadalready)
-        //        {
-        //            uploadalready = false;
-        //            if (Settings.Default.RequestUrl.Trim().Length > 0)
-        //            {
-        //                String body = "{\"operationPointCode\":\"" + RunMain.DeviceNo + "\",\"errorCode\":\"" + errorCode + "\",\"cameraSerial\":\"" + lblSerialNo.Text + "\",\"length\":" + volune.length + ",\"width\":" + volune.width + ",\"height\":" + volune.height + ",\"volume\":" + Volume + "}";
-        //                var client = new RestClient();
-        //                var request = new RestRequest("http://" + Settings.Default.RequestUrl + "/measure/saveVolume", Method.Post);
-        //                request.AddHeader("Content-Type", "application/json");
-        //                request.AddStringBody(body, RestSharp.DataFormat.Json);
-        //                request.Timeout = TimeSpan.FromMilliseconds(500);
-        //                RestResponse response = client.Execute(request);
-        //                if (response.Content != null)
-        //                {
-        //                    latuploadtime = DateTime.Now;
-        //                }
-        //            }
-        //            uploadalready = true;
-        //        }
-        //    }
-        //    catch (Exception ex) {
-        //        MessageBox.Show(ex.Message);
 
-        //    }
-        //}
         private void btnSwitch_Click(object sender, EventArgs e)
         {
             dispDepthType = !dispDepthType;
@@ -411,51 +339,67 @@ namespace ContainerMeasurementSystem
 
 
         Point start; //画框的起始点
-        Point end;//画框的结束点<br>
         bool blnDraw;//判断是否绘制<br>
         Rectangle rect;
 
 
         private int type = -1;
 
+        /// <summary>开始新的 ROI 拖拽，并清除上一次选择框。</summary>
         private void pictOnline_MouseDown(object sender, MouseEventArgs e)
         {
             start = e.Location;
-            Invalidate();
+            rect = Rectangle.Empty;
             blnDraw = true;
+            pictOnline.Invalidate();
         }
+
+        /// <summary>校验 ROI 后按图像比例保存；无效或过小的选择不会写入 SDK。</summary>
         private void pictOnline_MouseUp(object sender, MouseEventArgs e)
         {
-            blnDraw = false; //结束绘制
-            RearInfo rearInfo = new RearInfo();
-            rearInfo.left = rect.Left * 640 / pictOnline.Width;
-            rearInfo.top = rect.Top * 480 / pictOnline.Height;
-            rearInfo.width = rect.Width * 640 / pictOnline.Width;
-            rearInfo.height = rect.Height * 480 / pictOnline.Height;
-            switch (type)
+            if (!blnDraw)
             {
-                case 0:
-                    {
-                        String filePath = @"./Config/volume.ini";
-                        IniUtility ini = new IniUtility(filePath);
-                        ini.WriteValue("SafeROI", "left", rearInfo.left + "");
-                        ini.WriteValue("SafeROI", "top", rearInfo.top + "");
-                        ini.WriteValue("SafeROI", "width", rearInfo.width + "");
-                        ini.WriteValue("SafeROI", "height", rearInfo.height + "");
-                    }
+                return;
+            }
+
+            blnDraw = false;
+            try
+            {
+                if (type < 0 || rect.Width <= 5 || rect.Height <= 5
+                    || pictOnline.Width <= 0 || pictOnline.Height <= 0)
+                {
+                    return;
+                }
+
+                RearInfo rearInfo = new RearInfo();
+                rearInfo.left = rect.Left * 640 / pictOnline.Width;
+                rearInfo.top = rect.Top * 480 / pictOnline.Height;
+                rearInfo.width = rect.Width * 640 / pictOnline.Width;
+                rearInfo.height = rect.Height * 480 / pictOnline.Height;
+                String filePath = @"./Config/volume.ini";
+                IniUtility ini = new IniUtility(filePath);
+
+                if (type == 0)
+                {
+                    ini.WriteValue("SafeROI", "left", rearInfo.left + "");
+                    ini.WriteValue("SafeROI", "top", rearInfo.top + "");
+                    ini.WriteValue("SafeROI", "width", rearInfo.width + "");
+                    ini.WriteValue("SafeROI", "height", rearInfo.height + "");
                     sieansVolumeSDK.WriteParam("safe", rearInfo);
-                    break;
-                case 1:
-                    {
-                        String filePath = @"./Config/volume.ini";
-                        IniUtility ini = new IniUtility(filePath);
-                        ini.WriteValue("BackROI", "left", rearInfo.left + "");
-                        ini.WriteValue("BackROI", "top", rearInfo.top + "");
-                        ini.WriteValue("BackROI", "width", rearInfo.width + "");
-                        ini.WriteValue("BackROI", "height", rearInfo.height + "");
-                    }
+                }
+                else if (type == 1)
+                {
+                    ini.WriteValue("BackROI", "left", rearInfo.left + "");
+                    ini.WriteValue("BackROI", "top", rearInfo.top + "");
+                    ini.WriteValue("BackROI", "width", rearInfo.width + "");
+                    ini.WriteValue("BackROI", "height", rearInfo.height + "");
                     sieansVolumeSDK.WriteParam("back", rearInfo);
-                    break;
+                }
+            }
+            finally
+            {
+                type = -1;
+                pictOnline.Invalidate();
             }
         }
 
@@ -503,14 +447,24 @@ namespace ContainerMeasurementSystem
             sieansVolumeSDK.Cal(0);
         }
 
+        /// <summary>保存设置，并在请求地址变化时立即替换后台上传器。</summary>
         private void btn_setting_Click(object sender, EventArgs e)
         {
-            FormSet formSet = new FormSet();
-            DialogResult ret =  formSet.ShowDialog();
+            string oldRequestUrl = Settings.Default.RequestUrl;
+            using (FormSet formSet = new FormSet())
+            {
+                formSet.ShowDialog();
+            }
 
             sieansVolumeSDK.setting = RunMain.setting;
             sieansVolumeSDK.SaveConfigure();
             sieansVolumeSDK.WriteParam("setting", RunMain.setting);
+
+            string newRequestUrl = Settings.Default.RequestUrl;
+            if (!string.Equals(oldRequestUrl, newRequestUrl, StringComparison.Ordinal))
+            {
+                ReplaceUploader(newRequestUrl);
+            }
         }
 
         private void pictOnline_Click(object sender, EventArgs e)
@@ -524,37 +478,54 @@ namespace ContainerMeasurementSystem
         }
         private BgHttpUploader _uploader;
 
+        /// <summary>启动相机，并根据当前配置创建后台上传器。</summary>
         private void FormStart_Load(object sender, EventArgs e)
         {
             btnStart_Click(null, null);
-            var baseUrl = Settings.Default.RequestUrl?.Trim();
+            ReplaceUploader(Settings.Default.RequestUrl);
+        }
+
+        /// <summary>释放旧上传器，并仅在地址非空时创建新实例。</summary>
+        private void ReplaceUploader(string requestUrl)
+        {
+            BgHttpUploader oldUploader = _uploader;
+            _uploader = null;
+            if (oldUploader != null)
+            {
+                oldUploader.Dispose();
+            }
+
+            string baseUrl = requestUrl == null ? string.Empty : requestUrl.Trim();
             if (!string.IsNullOrWhiteSpace(baseUrl))
             {
                 _uploader = new BgHttpUploader(baseUrl, timeoutMs: 600, checkPeriodMs: 250);
             }
         }
 
+        /// <summary>关闭窗口前停止 SDK 线程、反初始化原生库，并释放托管资源。</summary>
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             try
             {
-                // 停止SDK
                 if (sieansVolumeSDK != null)
                 {
-                    sieansVolumeSDK.Stop();
-                    // 取消事件订阅
-                    sieansVolumeSDK.DataInterpreted -= ThreadDataInterpreted;
-                    sieansVolumeSDK.StateReceived -= ThreadStateReceived;
+                    try
+                    {
+                        sieansVolumeSDK.DeConnectCamera(null);
+                    }
+                    finally
+                    {
+                        sieansVolumeSDK.DataInterpreted -= ThreadDataInterpreted;
+                        sieansVolumeSDK.StateReceived -= ThreadStateReceived;
+                        sieansVolumeSDK.Deinit();
+                    }
                 }
 
-                // 释放上传器
-                _uploader?.Dispose();
-                _uploader = null;
+                ReplaceUploader(null);
 
-                // 释放图片资源
                 if (pictOnline.Image != null)
                 {
-                    var oldImage = pictOnline.Image;
+                    Image oldImage = pictOnline.Image;
                     pictOnline.Image = null;
                     oldImage.Dispose();
                 }

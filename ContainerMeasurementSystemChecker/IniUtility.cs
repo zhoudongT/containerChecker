@@ -1,9 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace SieansCommon
 {
@@ -45,6 +43,12 @@ namespace SieansCommon
         /// <param name="value">要写入的值</param>
         public void WriteValue(string section, string key, string value)
         {
+            string directory = Path.GetDirectoryName(Path.GetFullPath(_filePath));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             WritePrivateProfileString(section, key, value, _filePath);
         }
 
