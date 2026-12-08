@@ -28,8 +28,8 @@ static float fxir = 0.00f, fyir = 0.00f, cxir = 0.00f, cyir = 0.00f;
 static float fxrgb = 0.00f, fyrgb = 0.00f, cxrgb = 0.00f, cyrgb = 0.00f;
 std::list<AS_CAM_PTR> devList;
 
-static bool callBackGround = false;
-static bool getVol = false;
+static boost::atomic<bool> callBackGround(false);
+static boost::atomic<bool> getVol(false);
 static bool initBack = true;
 static bool getFirstPoints = true;
 static bool getBackZoom = false;
@@ -41,11 +41,12 @@ static bool heightTempFirstFlag = true;
 struct ContainerInfo
 {
 	float length, width, height;
-	int centerRGBX, centerRGBY, centerDepthX, centerDepthY;
+	int32_t centerRGBX, centerRGBY, centerDepthX, centerDepthY;
 	bool highFlag;
 	float volume, timeout;
-	int highCheckPoints;
+	int32_t highCheckPoints;
 };
+static_assert(sizeof(ContainerInfo) == 44, "ContainerInfo must be 44 bytes");
 
 struct Setting
 {
@@ -86,8 +87,10 @@ static bool getcolor = false, getdepth = false, getpm = false;
 static cv::Point backLeftUp(100, 100), safeLeftUp(100, 100);
 static int backImageWidth = 100, backImageHeight = 100, safeImageWidth = 100, safeImageHeight = 100;
 
-static vector<vector<Point>> depth_rectangle;
-static boost::mutex g_depthRectMutex;
+static std::vector<cv::Point> g_depthBoxPoints;
+static boost::mutex g_depthBoxPointsMutex;
+static std::vector<cv::Point> g_rgbHighPoints;
+static boost::mutex g_rgbHighPointsMutex;
 
 // safeLeftUp 对应的点云 3D 边界（取背景时从四角点云更新），体积测量时用于判断是否超出 ROI
 static float g_safeROI_minX = 0.f, g_safeROI_maxX = 0.f;
@@ -102,8 +105,20 @@ Eigen::Affine3f transform_endY = Eigen::Affine3f::Identity();
 
 static App_Cb callbackdepth;
 static App_Cb callbackcolor;
-static AppEvent_Cb callbackevent;
+static AppEvent_Cb g_eventCallback;
 static AppPm_Cb callbackpm;
+
+/** 向已注册的调用方发送事件；未注册事件回调时安全忽略。 */
+static inline void EmitEvent(int32_t id, const char* msg)
+{
+	if (g_eventCallback)
+	{
+		g_eventCallback(id, msg);
+	}
+}
+
+// safe ROI 校验块必须保持原文不变，因此将其中的旧调用语法映射到空指针安全的事件入口。
+#define callbackevent(...) EmitEvent(__VA_ARGS__)
 
 static AS_CAM_Parameter_s m_cam_parameter;
 
@@ -174,22 +189,11 @@ Point convertCloudToRGB(double x, double y, double z)
 }
 Point convertCloudToDepth(double x, double y, double z)
 {
-	// 显式解包元组
-	auto rotated = rotatePoint(x, y, z);
-	double X_rot = std::get<0>(rotated);
-	double Y_rot = std::get<1>(rotated);
-	double Z_rot = std::get<2>(rotated);
+	// 点云已经位于 Depth/IR 坐标系，直接使用 IR 内参投影，不能重复应用 RGB 外参。
+	if (z <= 1e-6) return { -1, -1 };
 
-	// 应用平移
-	double X = X_rot + m_cam_parameter.T1;
-	double Y = Y_rot + m_cam_parameter.T2;
-	double Z = Z_rot + m_cam_parameter.T3;
-
-	if (Z <= 1e-6) return { -1, -1 }; // 添加微小容差
-
-	// ... 保持后续计算不变 ...
-	double x_normalized = X / Z;
-	double y_normalized = Y / Z;
+	double x_normalized = x / z;
+	double y_normalized = y / z;
 
 	// 畸变计算（保持相同）
 	double r2 = x_normalized * x_normalized + y_normalized * y_normalized;
@@ -216,7 +220,7 @@ void onDetached(AS_CAM_ATTR_S *attr, void *privateData)
 	AS_CAM_ATTR_S t_attr;
 	ret = AS_SDK_GetCameraAttrs(newdev, t_attr);
 	if (ret < 0) {
-		callbackevent(-1, "CAMERA_ERROR");
+		EmitEvent(-1, "CAMERA_ERROR");
 		return;
 	}
 	ret = AS_SDK_StopStream(newdev, 0);
@@ -226,7 +230,7 @@ void onDetached(AS_CAM_ATTR_S *attr, void *privateData)
 	ret = AS_SDK_DestoryCamHandle(newdev);
 	if (ret == 0) newdev = nullptr;
 	g_appState = (g_autoReconnect ? AppState_Listening : AppState_Inited);
-	callbackevent(-1, "CAMERA_DETACHED");
+	EmitEvent(-1, "CAMERA_DETACHED");
 }
 
 
@@ -268,20 +272,33 @@ static float scaleYTemp = 1.0f;
 static float point[3];
 static Point2f vertices[4];
 
-// 在 worker 线程中调用；写 depth_rectangle 时加锁。成功返回 ContainerInfo* 由调用方 callbackpm 后 delete，失败返回 nullptr
+// 在 worker 线程中调用；绘制点分别加锁发布。成功返回 ContainerInfo* 由调用方 callbackpm 后 delete，失败返回 nullptr
 static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, int widthImage, int heightImage, pcl::PointCloud<pcl::PointXYZ>& output_cloud) {
-	if (point_count == 0 || raw_data == nullptr) return nullptr;
+	if (point_count == 0 || raw_data == nullptr || widthImage <= 0 || heightImage <= 0) return nullptr;
+	const size_t imagePointCount = static_cast<size_t>(widthImage) * static_cast<size_t>(heightImage);
+	if (point_count < imagePointCount) return nullptr;
+
 	clock_t start = clock();
 	output_cloud.clear();
 	{
-		boost::lock_guard<boost::mutex> lock(g_depthRectMutex);
-		depth_rectangle.clear();
+		boost::lock_guard<boost::mutex> lock(g_depthBoxPointsMutex);
+		g_depthBoxPoints.clear();
 	}
+	{
+		boost::lock_guard<boost::mutex> lock(g_rgbHighPointsMutex);
+		g_rgbHighPoints.clear();
+	}
+	const int safeStartX = std::max(0, std::min(widthImage, safeLeftUp.x));
+	const int safeStartY = std::max(0, std::min(heightImage, safeLeftUp.y));
+	const int safeEndX = static_cast<int>(std::max<int64_t>(0, std::min<int64_t>(
+		widthImage, static_cast<int64_t>(safeLeftUp.x) + std::max(0, safeImageWidth))));
+	const int safeEndY = static_cast<int>(std::max<int64_t>(0, std::min<int64_t>(
+		heightImage, static_cast<int64_t>(safeLeftUp.y) + std::max(0, safeImageHeight))));
 	//output_cloud.reserve(point_count);
 	for (int i = 0; i < heightImage; i++)
 	{
 		for (int j = 0; j < widthImage; j++) {
-			if ((i > safeLeftUp.y&&i < (safeImageHeight + safeLeftUp.y)) && (j > safeLeftUp.x&&j < (safeImageWidth + safeLeftUp.x))) {
+			if (i >= safeStartY && i < safeEndY && j >= safeStartX && j < safeEndX) {
 
 				const float* point_ptr = raw_data + (i*widthImage + j) * 3;
 				pcl::PointXYZ p;
@@ -306,7 +323,7 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 	else
 		pcl::transformPointCloud(*transformed_cloud, *transformed_cloud_20, transform_endY);
 
-	float leaf_size = volSize; // 栅格大小，单位：米
+	const float leaf_size = volSize > 0 ? static_cast<float>(volSize) : 1.0f;
 	std::map<std::pair<int, int>, PointXYZ> grid_map;
 	// 遍历所有点，找到每个栅格的最高点
 	for (const auto& point : *transformed_cloud_20) {
@@ -333,7 +350,7 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 	// VoxelGrid滤波器
 	pcl::VoxelGrid<pcl::PointXYZ> vg;
 	vg.setInputCloud(top_view_cloud);
-	vg.setLeafSize(volSize, volSize, volSize);
+	vg.setLeafSize(leaf_size, leaf_size, leaf_size);
 	vg.filter(*transformed_cloud_2);
 
 	// 创建PassThrough过滤器对象
@@ -424,7 +441,7 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 				char buffer[20];
 				snprintf(buffer, sizeof(buffer), "%.2f,%.2f", fixLength, fixWidth); // 安全截断格式输出
 				const char* volume_str = buffer;
-				callbackevent(5000, volume_str);
+				EmitEvent(5000, volume_str);
 			}
 			if (minRect.size.width > minRect.size.height)
 			{
@@ -463,7 +480,16 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 				containerInfo->length = realWidth - fixWidth;
 				containerInfo->width = realHeight - fixLength;
 			}
-			containerInfo->volume = heightT / ((cantainrHeight)*cantainrLength*checkROILength / volSize * cantainrWidth*checkROILength / volSize) * 100.0;
+			double denom = static_cast<double>(cantainrHeight)
+				* (static_cast<double>(cantainrLength) * checkROILength / leaf_size)
+				* (static_cast<double>(cantainrWidth) * checkROIWidth / leaf_size);
+			float vol = 0.0f;
+			if (denom > 1e-6)
+			{
+				vol = static_cast<float>(heightT / denom * 100.0);
+				vol = std::max(0.0f, std::min(vol, 100.0f));
+			}
+			containerInfo->volume = vol;
 			containerInfo->height = cantainrHeight;
 			containerInfo->centerDepthX = cxir;
 			containerInfo->centerDepthY = cyir;
@@ -535,7 +561,10 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 					point[2] = transformed_cloud_XETOP->points[m].z;
 					vertextempup.push_back(convertCloudToDepth(point[0], point[1], point[2]));
 				}
-				{ boost::lock_guard<boost::mutex> lock(g_depthRectMutex); depth_rectangle.push_back(vertextempup); }
+				{
+					boost::lock_guard<boost::mutex> lock(g_depthBoxPointsMutex);
+					g_depthBoxPoints = std::move(vertextempup);
+				}
 			}
 
 			pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_XB(new pcl::PointCloud<pcl::PointXYZ>());
@@ -563,18 +592,23 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 					point[2] = transformed_cloud_XE->points[m].z;
 					vertextempup.push_back(convertCloudToRGB(point[0], point[1], point[2]));
 				}
-				{ boost::lock_guard<boost::mutex> lock(g_depthRectMutex); depth_rectangle.push_back(vertextempup); }
+				{
+					boost::lock_guard<boost::mutex> lock(g_rgbHighPointsMutex);
+					g_rgbHighPoints = std::move(vertextempup);
+				}
 			}
 			containerInfo->timeout = (double)(clock() - start);
 			return containerInfo;
 		} else {
-			callbackevent(400, "CANTAINER_EMPTY");
+			EmitEvent(400, "CANTAINER_EMPTY");
 		}
 	} else {
-		callbackevent(400, "NO_CANTAINER");
+		EmitEvent(400, "NO_CANTAINER");
 	}
 	return nullptr;
 }
+
+#undef callbackevent
 
 static void WorkerThreadFunc()
 {
@@ -599,12 +633,15 @@ static void WorkerThreadFunc()
 				ContainerInfo* bgInfo = CalBackPoints(raw, point_count, t.width, t.height, cloudSource);
 				if (bgInfo) delete bgInfo;
 			}
-			callbackevent(0, "Ready");
+			EmitEvent(0, "Ready");
 		} else if (t.mode == TaskMode_GetVol) {
 			ContainerInfo* info = CalBackPoints(raw, point_count, t.width, t.height, cloudSource);
 			if (info) {
-				callbackevent(200, "MEASURE_SUCCESS");
-				callbackpm(info);
+				EmitEvent(200, "MEASURE_SUCCESS");
+				if (callbackpm)
+				{
+					callbackpm(info);
+				}
 				delete info;
 			}
 		}
@@ -623,9 +660,10 @@ static void StopWorker()
 	g_workerRunning = false;
 	{
 		boost::lock_guard<boost::mutex> lock(g_queueMutex);
-		g_taskQueue.push({ TaskMode_Exit, {}, 0, 0 });
+		std::queue<CloudTask> emptyQueue;
+		g_taskQueue.swap(emptyQueue);
 	}
-	g_queueCond.notify_one();
+	g_queueCond.notify_all();
 	if (g_workerThread.joinable()) g_workerThread.join();
 }
 
@@ -659,15 +697,19 @@ static void UpdateSafeROIPointCloudBounds(const float* raw_data, int width, int 
 }
 
 bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, pcl::PointCloud<pcl::PointXYZ>::Ptr output_cloud) {
-	if (raw_data == nullptr) return false;
+	if (raw_data == nullptr || width <= 0 || height <= 0 || output_cloud == nullptr) return false;
+	heightTempFirstFlag = true;
 	UpdateSafeROIPointCloudBounds(raw_data, width, height);
 	if (!initBack) {
 		deleteFile("background.ply");
 	}
 	pcl::PointCloud<pcl::PointXYZ>::Ptr pclbacktemp(new pcl::PointCloud<pcl::PointXYZ>);
 	int nRet = pcl::io::loadPLYFile<pcl::PointXYZ>("background.ply", *pclbacktemp);
-	if (nRet  == -1)
+	const size_t expectedPointCount = static_cast<size_t>(width) * static_cast<size_t>(height);
+	if (nRet == -1 || pclbacktemp->points.size() < expectedPointCount)
 	{
+		pclbacktemp->clear();
+		pclbacktemp->reserve(expectedPointCount);
 		for (int i = 0; i < height; i++)
 		{
 			for (int j = 0; j < width; j++) {
@@ -680,23 +722,21 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 			}
 		}
 		pcl::io::savePLYFile("background.ply", *pclbacktemp);
-	} else {
-		for (int i = 0; i < height; i++)
-		{
-			for (int j = 0; j < width; j++) {
-				pcl::PointXYZ p;
-				p.x = pclbacktemp->points[i*width + j].x;  // 毫米转米
-				p.y = pclbacktemp->points[i*width + j].y;
-				p.z = pclbacktemp->points[i*width + j].z;
-				pclbacktemp->push_back(p);
-			}
-		}
+	}
+	else
+	{
 		initBack = false;
 	}
+	const int backStartX = std::max(0, std::min(width, backLeftUp.x));
+	const int backStartY = std::max(0, std::min(height, backLeftUp.y));
+	const int backEndX = static_cast<int>(std::max<int64_t>(0, std::min<int64_t>(
+		width, static_cast<int64_t>(backLeftUp.x) + std::max(0, backImageWidth))));
+	const int backEndY = static_cast<int>(std::max<int64_t>(0, std::min<int64_t>(
+		height, static_cast<int64_t>(backLeftUp.y) + std::max(0, backImageHeight))));
 	for (int i = 0; i < height; i++)
 	{
 		for (int j = 0; j < width; j++) {
-			if ((i > backLeftUp.y&&i < (backImageHeight + backLeftUp.y)) && (j > backLeftUp.x&&j < (backImageWidth + backLeftUp.x))) {
+			if (i >= backStartY && i < backEndY && j >= backStartX && j < backEndX) {
 
 				pcl::PointXYZ p;
 				p.x = pclbacktemp->points[i*width + j].x;  // 毫米转米
@@ -719,23 +759,32 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 	segPlane.setInputCloud(output_cloud);
 	segPlane.segment(*inliersPlane, *coefficientsPlaneFst);
 	if (inliersPlane->indices.size() == 0) {
-		callbackevent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
-	float a, b, c, d;
-	if (coefficientsPlaneFst->values.size() >= 4) {
-		a = coefficientsPlaneFst->values[0];
-		b = coefficientsPlaneFst->values[1];
-		c = coefficientsPlaneFst->values[2];
-		d = coefficientsPlaneFst->values[3];
-		heightTemp = abs(coefficientsPlaneFst->values[3] / coefficientsPlaneFst->values[2]);
-		char buffer[10];
-		snprintf(buffer, sizeof(buffer), "%.2f", heightTemp);
-		callbackevent(201, buffer);
+	if (coefficientsPlaneFst->values.size() < 4) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
 	}
+	float a = coefficientsPlaneFst->values[0];
+	float b = coefficientsPlaneFst->values[1];
+	float c = coefficientsPlaneFst->values[2];
+	float d = coefficientsPlaneFst->values[3];
+	if (std::fabs(c) < 1e-6f) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
+	heightTemp = std::fabs(d / c);
+	char buffer[10];
+	snprintf(buffer, sizeof(buffer), "%.2f", heightTemp);
+	EmitEvent(201, buffer);
 
 	double cosx, sinx;
 	double dis = sqrt(pow(a, 2) + pow(b, 2) + pow(c, 2));
+	if (dis < 1e-6) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
 	cosx = sqrt(pow(a, 2) + pow(c, 2)) / dis;
 	sinx = b / dis;
 	transform_beginX(1, 1) = cosx;
@@ -759,24 +808,32 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 	segPlane.setInputCloud(transformed_cloud);
 	segPlane.segment(*inliersPlaneX, *coefficientsPlaneSed);
 	if (inliersPlaneX->indices.size() == 0) {
-		callbackevent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
-	float a1, b1, c1, d1;
-	if (coefficientsPlaneSed->values.size() >= 4) {
-		a1 = coefficientsPlaneSed->values[0];
-		b1 = coefficientsPlaneSed->values[1];
-		c1 = coefficientsPlaneSed->values[2];
-		d1 = coefficientsPlaneSed->values[3];
-		heightTemp = abs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
-		char buffer[10];
-		snprintf(buffer, sizeof(buffer), "%.2f", heightTemp); // 安全截断格式输出
-		const char* volume_str = buffer;
-		callbackevent(202, volume_str);
+	if (coefficientsPlaneSed->values.size() < 4) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
 	}
+	float a1 = coefficientsPlaneSed->values[0];
+	float b1 = coefficientsPlaneSed->values[1];
+	float c1 = coefficientsPlaneSed->values[2];
+	float d1 = coefficientsPlaneSed->values[3];
+	if (std::fabs(c1) < 1e-6f) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
+	heightTemp = std::fabs(d1 / c1);
+	snprintf(buffer, sizeof(buffer), "%.2f", heightTemp); // 安全截断格式输出
+	EmitEvent(202, buffer);
 
-	double cosy = c1 / dis;
-	double siny = sqrt(pow(a1, 2) + pow(b1, 2)) / dis;
+	double dis1 = sqrt(pow(a1, 2) + pow(b1, 2) + pow(c1, 2));
+	if (dis1 < 1e-6) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
+	double cosy = c1 / dis1;
+	double siny = sqrt(pow(a1, 2) + pow(b1, 2)) / dis1;
 	transform_beginY(0, 0) = cosy;
 	transform_beginY(0, 2) = siny;
 	transform_beginY(2, 0) = -siny;
@@ -791,33 +848,33 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 	segPlane.setInputCloud(transformed_cloud_2);
 	segPlane.segment(*inliersPlaneX, *coefficientsPlaneSed);
 	if (inliersPlaneX->indices.size() == 0) {
-		callbackevent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
 
-	if (coefficientsPlaneSed->values.size() >= 4) {
-		heightTempFirst = abs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
-		char buffer[10];
-		snprintf(buffer, sizeof(buffer), "%.2f", heightTempFirst); // 安全截断格式输出
-		const char* volume_str = buffer;
-		callbackevent(203, volume_str);
+	if (coefficientsPlaneSed->values.size() < 4 || std::fabs(coefficientsPlaneSed->values[2]) < 1e-6f) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
 	}
+	heightTempFirst = std::fabs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
+	snprintf(buffer, sizeof(buffer), "%.2f", heightTempFirst); // 安全截断格式输出
+	EmitEvent(203, buffer);
 
 	if (heightTempFirst > heightTemp) {
 		pcl::transformPointCloud(*transformed_cloud, *transformed_cloud_2, transform_endY);
 		segPlane.setInputCloud(transformed_cloud_2);
 		segPlane.segment(*inliersPlaneX, *coefficientsPlaneSed);
 		if (inliersPlaneX->indices.size() == 0) {
-			callbackevent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+			EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 			return false;
 		}
-		if (coefficientsPlaneSed->values.size() >= 4) {
-			heightTemp = abs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
-			char buffer[10];
-			snprintf(buffer, sizeof(buffer), "%.2f", heightTemp); // 安全截断格式输出
-			const char* volume_str = buffer;
-			callbackevent(204, volume_str);
+		if (coefficientsPlaneSed->values.size() < 4 || std::fabs(coefficientsPlaneSed->values[2]) < 1e-6f) {
+			EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+			return false;
 		}
+		heightTemp = std::fabs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
+		snprintf(buffer, sizeof(buffer), "%.2f", heightTemp); // 安全截断格式输出
+		EmitEvent(204, buffer);
 		heightTempFirstFlag = false;
 	} else {
 		heightTemp = heightTempFirst;
@@ -841,83 +898,105 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 		double maxVal;
 		cv::minMaxIdx(depthImage, &minVal, &maxVal);
 		cv::Mat grayImage;
-		double alpha = 255.0 / (maxVal - minVal);
+		double alpha = maxVal > minVal ? 255.0 / (maxVal - minVal) : 0.0;
 		depthImage.convertTo(grayImage, CV_8UC1, alpha, -alpha * minVal);
 		cv::applyColorMap(grayImage, depthImage, cv::COLORMAP_HOT);
 		rectangle(depthImage, Point(backLeftUp.x, backLeftUp.y), Point(backLeftUp.x + backImageWidth, backLeftUp.y + backImageHeight), Scalar(0, 255, 0));
 		rectangle(depthImage, Point(safeLeftUp.x, safeLeftUp.y), Point(safeLeftUp.x + safeImageWidth, safeLeftUp.y + safeImageHeight), Scalar(255, 0, 0));
 		
 		{
-			vector<vector<Point>> rectCopy;
-			{ boost::lock_guard<boost::mutex> lock(g_depthRectMutex); rectCopy = depth_rectangle; }
-			if (rectCopy.size() >= 1) {
-				for (size_t i = 0; i < rectCopy.size(); i++) {
-					if (rectCopy[i].size() == 8) {
-						depthTop[0].x = rectCopy[i][0].x; depthTop[0].y = rectCopy[i][0].y;
-						depthTop[1].x = rectCopy[i][1].x; depthTop[1].y = rectCopy[i][1].y;
-						depthTop[2].x = rectCopy[i][2].x; depthTop[2].y = rectCopy[i][2].y;
-						depthTop[3].x = rectCopy[i][3].x; depthTop[3].y = rectCopy[i][3].y;
-						const Point* pt[1] = { depthTop };
-						polylines(depthImage, pt, npt, 1, 1, Scalar(0, 255, 0), 2);
-						depthBottom[0].x = rectCopy[i][4].x; depthBottom[0].y = rectCopy[i][4].y;
-						depthBottom[1].x = rectCopy[i][5].x; depthBottom[1].y = rectCopy[i][5].y;
-						depthBottom[2].x = rectCopy[i][6].x; depthBottom[2].y = rectCopy[i][6].y;
-						depthBottom[3].x = rectCopy[i][7].x; depthBottom[3].y = rectCopy[i][7].y;
-						const Point* ptx[1] = { depthBottom };
-						polylines(depthImage, ptx, npt, 1, 1, Scalar(0, 0, 255), 2);
-					}
-				}
+			std::vector<cv::Point> depthBoxPoints;
+			{
+				boost::lock_guard<boost::mutex> lock(g_depthBoxPointsMutex);
+				depthBoxPoints = g_depthBoxPoints;
+			}
+			if (depthBoxPoints.size() == 8) {
+				depthTop[0] = depthBoxPoints[0];
+				depthTop[1] = depthBoxPoints[1];
+				depthTop[2] = depthBoxPoints[2];
+				depthTop[3] = depthBoxPoints[3];
+				const Point* pt[1] = { depthTop };
+				polylines(depthImage, pt, npt, 1, 1, Scalar(0, 255, 0), 2);
+				depthBottom[0] = depthBoxPoints[4];
+				depthBottom[1] = depthBoxPoints[5];
+				depthBottom[2] = depthBoxPoints[6];
+				depthBottom[3] = depthBoxPoints[7];
+				const Point* ptx[1] = { depthBottom };
+				polylines(depthImage, ptx, npt, 1, 1, Scalar(0, 0, 255), 2);
 			}
 		}
-		if (getdepth) {
-			std::string str;
+		if (getdepth && callbackdepth) {
 			std::vector<unsigned char> buff;
 			cv::imencode(".bmp", depthImage, buff);
-			str.resize(buff.size());
-			memcpy(&str[0], buff.data(), buff.size());
-			callbackdepth(buff.data(), buff.size());
+			callbackdepth(buff.data(), static_cast<int32_t>(buff.size()));
 		}
 	}
 
 	if (pstData->rgbImg.size > 0) {
 		cv::Mat rgbImage = cv::Mat(pstData->rgbImg.height, pstData->rgbImg.width, CV_8UC3,pstData->rgbImg.data);
 		{
-			vector<vector<Point>> rectCopy;
-			{ boost::lock_guard<boost::mutex> lock(g_depthRectMutex); rectCopy = depth_rectangle; }
-			if (rectCopy.size() > 1) {
+			std::vector<cv::Point> rgbHighPoints;
+			{
+				boost::lock_guard<boost::mutex> lock(g_rgbHighPointsMutex);
+				rgbHighPoints = g_rgbHighPoints;
+			}
+			if (!rgbHighPoints.empty()) {
 				Mat overlay = rgbImage.clone();
-				for (size_t i = 1; i < rectCopy.size(); i++) {
-					for (size_t j = 0; j < rectCopy[i].size(); j++)
-						circle(overlay, Point(rectCopy[i][j].x, rectCopy[i][j].y), 3, Scalar(0, 0, 255), -1);
+				for (const cv::Point& highPoint : rgbHighPoints) {
+					circle(overlay, highPoint, 3, Scalar(0, 0, 255), -1);
 				}
 				addWeighted(overlay, 0.3, rgbImage, 0.7, 0, rgbImage);
 			}
 		}
-		if (getcolor) {
-			std::string str;
+		if (getcolor && callbackcolor) {
 			std::vector<unsigned char> buff;
 			cv::imencode(".bmp", rgbImage, buff);
-			str.resize(buff.size());
-			memcpy(&str[0], buff.data(), buff.size());
-			callbackcolor(buff.data(), buff.size());
+			callbackcolor(buff.data(), static_cast<int32_t>(buff.size()));
 		}
 	}
 
 	// 耗时计算投递到 worker 线程，不阻塞采集回调
-	if ((callBackGround || getVol) && pstData->pointCloud.size > 0) {
+	if ((callBackGround.load() || getVol.load()) && pstData->pointCloud.size > 0) {
+		const bool requestBackground = callBackGround.exchange(false);
+		const bool requestVolume = getVol.exchange(false);
+		if (!requestBackground && !requestVolume) return;
+
 		size_t point_count = pstData->pointCloud.size / (sizeof(float) * 3);
 		int w = pstData->pointCloud.width, h = pstData->pointCloud.height;
 		const float* raw = static_cast<const float*>(pstData->pointCloud.data);
 		CloudTask t;
-		t.mode = callBackGround ? TaskMode_BackGround : TaskMode_GetVol;
+		t.mode = requestBackground ? TaskMode_BackGround : TaskMode_GetVol;
 		t.width = w; t.height = h;
 		t.pointData.assign(raw, raw + point_count * 3);
-		callBackGround = false;
-		getVol = false;
 		StartWorkerIfNeeded();
 		{
 			boost::lock_guard<boost::mutex> lock(g_queueMutex);
-			g_taskQueue.push(std::move(t));
+			std::queue<CloudTask> prioritizedTasks;
+			CloudTask pendingVolumeTask;
+			bool hasPendingVolumeTask = false;
+			while (!g_taskQueue.empty()) {
+				CloudTask queuedTask = std::move(g_taskQueue.front());
+				g_taskQueue.pop();
+				if (queuedTask.mode == TaskMode_GetVol) {
+					pendingVolumeTask = std::move(queuedTask);
+					hasPendingVolumeTask = true;
+				}
+				else {
+					prioritizedTasks.push(std::move(queuedTask));
+				}
+			}
+
+			if (t.mode == TaskMode_BackGround) {
+				prioritizedTasks.push(std::move(t));
+				if (hasPendingVolumeTask) {
+					prioritizedTasks.push(std::move(pendingVolumeTask));
+				}
+			}
+			else {
+				// 新测量帧替换所有尚未处理的旧测量帧；背景任务始终排在它前面。
+				prioritizedTasks.push(std::move(t));
+			}
+			g_taskQueue.swap(prioritizedTasks);
 		}
 		g_queueCond.notify_one();
 	}
@@ -935,7 +1014,7 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 			cxrgb = m_cam_parameter.cxrgb;
 			cyrgb = m_cam_parameter.cyrgb;
 		}
-		callbackevent(0, "CAMERA_OPEN_SUCCESS");
+		EmitEvent(0, "CAMERA_OPEN_SUCCESS");
 
 	}
 }
@@ -944,7 +1023,7 @@ void onAttached(AS_CAM_ATTR_S *attr, void *privateData)
 {
 	int ret = AS_SDK_CreateCamHandle(newdev, attr);
 	if (ret != 0) {
-		callbackevent(-2, "CREATE_HANDLE_FAILED");
+		EmitEvent(-2, "CREATE_HANDLE_FAILED");
 		return;
 	}
 	AS_SDK_CAM_MODEL_E m_cam_type = AS_SDK_CAM_MODEL_HP60C;
@@ -957,27 +1036,27 @@ void onAttached(AS_CAM_ATTR_S *attr, void *privateData)
 	if (ret < 0) {
 		AS_SDK_DestoryCamHandle(newdev);
 		newdev = nullptr;
-		callbackevent(-2, "OPEN_CAMERA_FAILED");
+		EmitEvent(-2, "OPEN_CAMERA_FAILED");
 		return;
 	}
 	char sn_buff[64] = { 0 };
 	ret = AS_SDK_GetSerialNumber(newdev, sn_buff, sizeof(sn_buff));
-	if (ret == 0) callbackevent(301, sn_buff);
+	if (ret == 0) EmitEvent(301, sn_buff);
 	ret = AS_SDK_RegisterStreamCallback(newdev, &streamCallback);
 	ret = AS_SDK_StartStream(newdev, 0);
 	if (ret < 0) {
-		callbackevent(-2, "START_STREAM_FAILED");
+		EmitEvent(-2, "START_STREAM_FAILED");
 		return;
 	}
 	g_appState = AppState_Capturing;
-	callbackevent(0, "CAMERA_CONNECTED");
+	EmitEvent(0, "CAMERA_CONNECTED");
 }
 
 
 SIEANS_STATUS AppInit(void *buf)
 {
 	if (g_appState != AppState_Uninit) {
-		callbackevent(-999, "ALREADY_INITED");
+		EmitEvent(-999, "ALREADY_INITED");
 		return -1;
 	}
 	Setting* setting = (Setting*)buf;
@@ -1002,12 +1081,12 @@ SIEANS_STATUS AppInit(void *buf)
 	}
 	int ret = AS_SDK_Init();
 	if (ret > 0) {
-		callbackevent(-999, "SDK_INIT_ERROR");
+		EmitEvent(-999, "SDK_INIT_ERROR");
 		return -1;
 	}
 	char sdkVersion[64] = { 0 };
 	ret = AS_SDK_GetSwVersion(sdkVersion, sizeof(sdkVersion));
-	if (ret == 0) callbackevent(300, sdkVersion);
+	if (ret == 0) EmitEvent(300, sdkVersion);
 	g_appState = AppState_Inited;
 	return 0;
 }
@@ -1041,14 +1120,14 @@ SIEANS_STATUS  AppModuleEnable(PropertyID grabModule, App_Cb callback)
 
 SIEANS_STATUS  AppSetEventCallback(AppEvent_Cb callback)
 {
-	callbackevent = callback;
+	g_eventCallback = callback;
 	return 0;
 }
 
 SIEANS_STATUS AppConnect(void)
 {
 	if (g_appState != AppState_Inited) {
-		callbackevent(-998, "NOT_INITED_OR_ALREADY_LISTENING");
+		EmitEvent(-998, "NOT_INITED_OR_ALREADY_LISTENING");
 		return -1;
 	}
 	AS_LISTENER_CALLBACK_S listener = { 0 };
@@ -1057,7 +1136,7 @@ SIEANS_STATUS AppConnect(void)
 	listener.privateData = nullptr;
 	int ret = AS_SDK_StartListener(listener, AS_LISTENNER_TYPE_USB, true);
 	if (ret != 0) {
-		callbackevent(-998, "START_LISTENER_FAILED");
+		EmitEvent(-998, "START_LISTENER_FAILED");
 		return -1;
 	}
 	g_appState = AppState_Listening;
@@ -1068,17 +1147,17 @@ SIEANS_STATUS AppConnect(void)
 SIEANS_STATUS AppConnectByList(void)
 {
 	if (g_appState != AppState_Inited) {
-		if (callbackevent) callbackevent(-998, "NOT_INITED");
+		EmitEvent(-998, "NOT_INITED");
 		return -1;
 	}
 	if (newdev != nullptr) {
-		if (callbackevent) callbackevent(-998, "ALREADY_CONNECTED");
+		EmitEvent(-998, "ALREADY_CONNECTED");
 		return -1;
 	}
 	AS_SDK_FreeCameraList(devList);
 	AS_SDK_GetCameraList(devList);
 	if (devList.empty()) {
-		if (callbackevent) callbackevent(-999, "CAMERA_NOT_FOUND");
+		EmitEvent(-999, "CAMERA_NOT_FOUND");
 		return -1;
 	}
 	newdev = devList.front();
@@ -1090,18 +1169,18 @@ SIEANS_STATUS AppConnectByList(void)
 	}
 	if (ret < 0) {
 		newdev = nullptr;
-		if (callbackevent) callbackevent(-2, "OPEN_CAMERA_FAILED");
+		EmitEvent(-2, "OPEN_CAMERA_FAILED");
 		return -1;
 	}
 	char sn_buff[64] = { 0 };
 	ret = AS_SDK_GetSerialNumber(newdev, sn_buff, sizeof(sn_buff));
-	if (ret == 0 && callbackevent) callbackevent(301, sn_buff);
+	if (ret == 0) EmitEvent(301, sn_buff);
 	AS_CAM_Stream_Cb_s streamCallback;
 	streamCallback.callback = onNewFrame;
 	streamCallback.privateData = nullptr;
 	ret = AS_SDK_RegisterStreamCallback(newdev, &streamCallback);
 	if (ret != 0) {
-		if (callbackevent) callbackevent(-2, "REGISTER_STREAM_CB_FAILED");
+		EmitEvent(-2, "REGISTER_STREAM_CB_FAILED");
 		AS_SDK_CloseCamera(newdev);
 		AS_SDK_DestoryCamHandle(newdev);
 		newdev = nullptr;
@@ -1109,14 +1188,14 @@ SIEANS_STATUS AppConnectByList(void)
 	}
 	ret = AS_SDK_StartStream(newdev, 0);
 	if (ret < 0) {
-		if (callbackevent) callbackevent(-2, "START_STREAM_FAILED");
+		EmitEvent(-2, "START_STREAM_FAILED");
 		AS_SDK_CloseCamera(newdev);
 		AS_SDK_DestoryCamHandle(newdev);
 		newdev = nullptr;
 		return -1;
 	}
 	g_appState = AppState_Capturing;
-	if (callbackevent) callbackevent(0, "CAMERA_CONNECTED");
+	EmitEvent(0, "CAMERA_CONNECTED");
 	return 0;
 }
 
@@ -1149,13 +1228,13 @@ SIEANS_STATUS AppGetState(AppState* outState)
 SIEANS_STATUS AppStartCapture(void)
 {
 	if (newdev == nullptr) {
-		callbackevent(-997, "NO_DEVICE");
+		EmitEvent(-997, "NO_DEVICE");
 		return -1;
 	}
 	if (g_appState == AppState_Capturing) return 0;
 	int ret = AS_SDK_StartStream(newdev, 0);
 	if (ret != 0) {
-		callbackevent(-997, "START_STREAM_FAILED");
+		EmitEvent(-997, "START_STREAM_FAILED");
 		return -1;
 	}
 	g_appState = AppState_Capturing;
@@ -1183,15 +1262,16 @@ SIEANS_STATUS AppRelease(void)
 	AS_SDK_FreeCameraList(devList);
 	AS_SDK_Deinit();
 	g_appState = AppState_Uninit;
-	if (callbackevent) callbackevent(999, "CAMERA_DISPOSE_SUCCESS");
+	EmitEvent(999, "CAMERA_DISPOSE_SUCCESS");
 	return 0;
 }
 
 SIEANS_STATUS AppStart(void)
 {
-	SIEANS_STATUS r = AppConnect();
-	if (r != 0) return r;
-	return AppStartCapture();
+	SIEANS_STATUS status = AppConnectByList();
+	if (status == 0) return 0;
+
+	return AppConnect();
 }
 
 SIEANS_STATUS AppStop(void)
@@ -1203,10 +1283,10 @@ SIEANS_STATUS AppStop(void)
 SIEANS_STATUS  AppGetLoop(bool SetBackGround, bool GetHeightGround, int mode)
 {
 	if (SetBackGround) {
-		callBackGround = true;
+		callBackGround.store(true);
 	}
-	if (GetHeightGround) {
-		getVol = true;//!getVol;
+	else {
+		getVol.store(GetHeightGround);
 	}
 	return 0;
 }
