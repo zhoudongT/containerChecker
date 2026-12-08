@@ -1,7 +1,9 @@
 ﻿using ContainerMeasurementSystem.Properties;
 using SieansCommon;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 
@@ -20,6 +22,16 @@ namespace ContainerMeasurementSystem
         SieansVolumeSDK sieansVolumeSDK;
 
         private WarnState _lastWarnState = WarnState.Normal;
+
+        private const int VolumeWindowSize = 5;
+        private const float VolumeEmaAlpha = 0.35f;
+        private const float VolumeEmaRetention = 0.65f;
+        private const float VolumeJumpThreshold = 8.0f;
+        private const float VolumeDisplayDeadband = 0.5f;
+        private readonly Queue<float> _volumeWindow = new Queue<float>();
+        private bool _hasStableVolume;
+        private float _emaVolume;
+        private float _displayedVolume;
 
         /// <summary>加载已保存语言，初始化界面和 SDK，并应用当前语言文本。</summary>
         public FormStart()
@@ -209,6 +221,7 @@ namespace ContainerMeasurementSystem
                                 }
                                 else if (type == 400)
                                 {
+                                    ResetVolumeStabilizer();
                                     if (volune == null)
                                         volune = new ResultVolume();
                                     volune.volume = 0;
@@ -233,6 +246,7 @@ namespace ContainerMeasurementSystem
                                     alertMessage.Text = objData.ToString();
                                     if (objData.ToString().IndexOf("ERROR") >= 0)
                                     {
+                                        ResetVolumeStabilizer();
                                         alertMessage.Icon = AntdUI.TType.Error;
                                         if (volune == null)
                                             volune = new ResultVolume();
@@ -257,7 +271,6 @@ namespace ContainerMeasurementSystem
                                 messageCode = "";
                                 if (containerInfo != null)
                                 {
-                                    lblAmount.Text = Math.Round(containerInfo.volume, 1) + " %";
                                     lblTimeout.Text = Math.Round(containerInfo.timeout, 0) + " ms";
 
                                     float length = (containerInfo.length > containerInfo.width) ? containerInfo.length : containerInfo.width;
@@ -268,7 +281,9 @@ namespace ContainerMeasurementSystem
                                         alertMessage.Icon = AntdUI.TType.Error;
                                         SetWarnState(WarnState.OverHeight);
                                         lblSize.Text = Math.Round(containerInfo.length, 0) + " x " + Math.Round(containerInfo.width, 0);
+                                        lblAmount.Text = "0 %";
                                         volune.volume = 0;
+                                        ResetVolumeStabilizer();
                                         uploadmeasure("OVER_HEIGHT", "0");
                                     }
                                     else
@@ -286,7 +301,11 @@ namespace ContainerMeasurementSystem
                                             SetWarnState(WarnState.Normal);
                                         }
                                         lblSize.Text = Math.Round(containerInfo.length, 0) + " x " + Math.Round(containerInfo.width, 0);
-                                        uploadmeasure(messageCode, Math.Round(containerInfo.volume, 1) + "");
+                                        float stableVolume = StabilizeVolume(containerInfo.volume);
+                                        lblAmount.Text = Math.Round(stableVolume, 1) + " %";
+                                        uploadmeasure(
+                                            messageCode,
+                                            Math.Round(stableVolume, 1).ToString(CultureInfo.InvariantCulture));
                                     }
                                 }
                             }
@@ -339,6 +358,55 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        /// <summary>对原始体积百分比执行中位数去噪、EMA 平滑和显示死区控制。</summary>
+        private float StabilizeVolume(float rawVolume)
+        {
+            rawVolume = Math.Max(0f, Math.Min(100f, rawVolume));
+
+            if (!_hasStableVolume || Math.Abs(rawVolume - _emaVolume) >= VolumeJumpThreshold)
+            {
+                _volumeWindow.Clear();
+                _volumeWindow.Enqueue(rawVolume);
+                _emaVolume = rawVolume;
+                _displayedVolume = rawVolume;
+                _hasStableVolume = true;
+                return _displayedVolume;
+            }
+
+            _volumeWindow.Enqueue(rawVolume);
+            while (_volumeWindow.Count > VolumeWindowSize)
+            {
+                _volumeWindow.Dequeue();
+            }
+
+            // 排序副本后取中位数，避免改变 Queue 中保留的时间顺序。
+            List<float> sortedWindow = new List<float>(_volumeWindow);
+            sortedWindow.Sort();
+            int middleIndex = sortedWindow.Count / 2;
+            float median = sortedWindow.Count % 2 == 0
+                ? (sortedWindow[middleIndex - 1] + sortedWindow[middleIndex]) / 2f
+                : sortedWindow[middleIndex];
+
+            _emaVolume = VolumeEmaAlpha * median + VolumeEmaRetention * _emaVolume;
+            if (Math.Abs(_emaVolume - _displayedVolume) >= VolumeDisplayDeadband
+                || _emaVolume <= 0.05f
+                || _emaVolume >= 99.95f)
+            {
+                _displayedVolume = _emaVolume;
+            }
+
+            return _displayedVolume;
+        }
+
+        /// <summary>清除体积稳定器状态，使下一次有效测量立即建立新基准。</summary>
+        private void ResetVolumeStabilizer()
+        {
+            _volumeWindow.Clear();
+            _hasStableVolume = false;
+            _emaVolume = 0f;
+            _displayedVolume = 0f;
+        }
+
         private void btnStart_Click(object sender, EventArgs e)
         {
             sieansVolumeSDK.ConnectCamera("");
@@ -346,8 +414,10 @@ namespace ContainerMeasurementSystem
             btnStart.Enabled = false;
         }
 
+        /// <summary>停止相机采集并清除上一轮体积稳定状态。</summary>
         private void btnStop_Click(object sender, EventArgs e)
         {
+            ResetVolumeStabilizer();
             sieansVolumeSDK.Stop();
             btnStop.Enabled = false;
             btnStart.Enabled = true;
@@ -496,8 +566,10 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        /// <summary>重置背景并清除上一轮体积稳定状态。</summary>
         private void btnCal_Click(object sender, EventArgs e)
         {
+            ResetVolumeStabilizer();
             sieansVolumeSDK.ResetBG();
         }
 
