@@ -62,10 +62,12 @@ struct Setting
 	float cantainrLength, cantainrWidth, cantainrHeight;
 	int alignedAndOrdered;
 	float fixLength, fixWidth;
-	float topMargin;    // 顶面单边切边 (mm)，默认 20.0f
-	float bottomMargin; // 底面单边切边 (mm)，默认 65.0f
+	float topMarginLength;    // 顶面长轴单边切边 (mm)，默认 40.0f
+	float topMarginWidth;     // 顶面短轴单边切边 (mm)，默认 20.0f
+	float bottomMarginLength; // 底面长轴单边切边 (mm)，默认 75.0f
+	float bottomMarginWidth;  // 底面短轴单边切边 (mm)，默认 55.0f
 };
-static_assert(sizeof(Setting) == 76, "Setting must be 76 bytes");
+static_assert(sizeof(Setting) == 84, "Setting must be 84 bytes");
 
 struct RearInfo
 {
@@ -84,8 +86,10 @@ static float filterHeightUpper = 30.f, filterHeightDown = 30.f;
 static float cantainrHeight = 300.f, cantainrLength = 595.f, cantainrWidth = 390.f;
 static float fixLength = 0.f, fixWidth = 0.f;
 static int alignedAndOrdered = 0;
-static float topMargin = 20.0f;
-static float bottomMargin = 65.0f;
+static float topMarginLength = 40.0f;
+static float topMarginWidth = 20.0f;
+static float bottomMarginLength = 75.0f;
+static float bottomMarginWidth = 55.0f;
 
 static bool showBack = true, showSafe = true;
 static bool getcolor = false, getdepth = false, getpm = false;
@@ -390,12 +394,19 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 			const float cosA = std::cos(-angleRad);
 			const float sinA = std::sin(-angleRad);
 			const float zTop = heightTemp - cantainrHeight;
-			const float effTopMargin = std::max(0.0f, topMargin);
-			const float effBottomMargin = std::max(0.0f, bottomMargin);
-			const float topW = std::max(10.0f, outerW - 2.0f * effTopMargin);
-			const float topH = std::max(10.0f, outerH - 2.0f * effTopMargin);
-			const float botW = std::max(10.0f, outerW - 2.0f * effBottomMargin);
-			const float botH = std::max(10.0f, outerH - 2.0f * effBottomMargin);
+			const float effTopL = std::max(0.0f, topMarginLength);
+			const float effTopW = std::max(0.0f, topMarginWidth);
+			const float effBotL = std::max(0.0f, bottomMarginLength);
+			const float effBotW = std::max(0.0f, bottomMarginWidth);
+			const bool widthIsLongAxis = (outerW >= outerH);
+			const float topTrimW = widthIsLongAxis ? effTopL : effTopW;
+			const float topTrimH = widthIsLongAxis ? effTopW : effTopL;
+			const float botTrimW = widthIsLongAxis ? effBotL : effBotW;
+			const float botTrimH = widthIsLongAxis ? effBotW : effBotL;
+			const float topW = std::max(10.0f, outerW - 2.0f * topTrimW);
+			const float topH = std::max(10.0f, outerH - 2.0f * topTrimH);
+			const float botW = std::max(10.0f, outerW - 2.0f * botTrimW);
+			const float botH = std::max(10.0f, outerH - 2.0f * botTrimH);
 			realWidth = outerW;
 			realHeight = outerH;
 			if (getBackZoom) {
@@ -481,10 +492,10 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 				containerInfo->width = realHeight - fixLength;
 			}
 			// 棱台体积 V = H / 3 * (A_top + A_bottom + sqrt(A_top * A_bottom))。
-			double nomTopL = std::max(10.0, static_cast<double>(cantainrLength) - 2.0 * effTopMargin);
-			double nomTopW = std::max(10.0, static_cast<double>(cantainrWidth) - 2.0 * effTopMargin);
-			double nomBotL = std::max(10.0, static_cast<double>(cantainrLength) - 2.0 * effBottomMargin);
-			double nomBotW = std::max(10.0, static_cast<double>(cantainrWidth) - 2.0 * effBottomMargin);
+			double nomTopL = std::max(10.0, static_cast<double>(cantainrLength) - 2.0 * effTopL);
+			double nomTopW = std::max(10.0, static_cast<double>(cantainrWidth) - 2.0 * effTopW);
+			double nomBotL = std::max(10.0, static_cast<double>(cantainrLength) - 2.0 * effBotL);
+			double nomBotW = std::max(10.0, static_cast<double>(cantainrWidth) - 2.0 * effBotW);
 			double areaTop = nomTopL * nomTopW;
 			double areaBot = nomBotL * nomBotW;
 			double denom = (static_cast<double>(cantainrHeight) / 3.0)
@@ -1086,8 +1097,10 @@ SIEANS_STATUS AppInit(void *buf)
 		fixLength = setting->fixLength;
 		fixWidth = setting->fixWidth;
 		alignedAndOrdered = setting->alignedAndOrdered;
-		topMargin = (setting->topMargin >= 0.0f) ? setting->topMargin : 20.0f;
-		bottomMargin = (setting->bottomMargin >= 0.0f) ? setting->bottomMargin : 65.0f;
+		topMarginLength = (setting->topMarginLength >= 0.0f) ? setting->topMarginLength : 40.0f;
+		topMarginWidth = (setting->topMarginWidth >= 0.0f) ? setting->topMarginWidth : 20.0f;
+		bottomMarginLength = (setting->bottomMarginLength >= 0.0f) ? setting->bottomMarginLength : 75.0f;
+		bottomMarginWidth = (setting->bottomMarginWidth >= 0.0f) ? setting->bottomMarginWidth : 55.0f;
 	}
 	int ret = AS_SDK_Init();
 	if (ret > 0) {
@@ -1396,8 +1409,10 @@ SIEANS_STATUS  AppWriteProperty(PropertyID prop_id, void * buf, int32_t buflen)
 		alignedAndOrdered = setting->alignedAndOrdered;
 		fixLength = setting->fixLength;
 		fixWidth = setting->fixWidth;
-		topMargin = (setting->topMargin >= 0.0f) ? setting->topMargin : 20.0f;
-		bottomMargin = (setting->bottomMargin >= 0.0f) ? setting->bottomMargin : 65.0f;
+		topMarginLength = (setting->topMarginLength >= 0.0f) ? setting->topMarginLength : 40.0f;
+		topMarginWidth = (setting->topMarginWidth >= 0.0f) ? setting->topMarginWidth : 20.0f;
+		bottomMarginLength = (setting->bottomMarginLength >= 0.0f) ? setting->bottomMarginLength : 75.0f;
+		bottomMarginWidth = (setting->bottomMarginWidth >= 0.0f) ? setting->bottomMarginWidth : 55.0f;
 		break;
 	case I_PROPERTY_int_BACK_GROUND_AREA:
 		back = (RearInfo*)buf;
