@@ -127,7 +127,7 @@ typedef enum AppState_
 
 extern "C"
 {
-	typedef void(*App_Cb)(unsigned char *buf, long size);
+	typedef void(*App_Cb)(unsigned char *buf, int32_t size);
 	typedef void(*AppEvent_Cb)(int32_t id, const char* msg);
 	typedef void(*AppPm_Cb)(void* packinfo);
 
@@ -158,7 +158,7 @@ extern "C"
 	SIEANS_App_CAPI AppCalcOnce(void);
 
 	//============ 兼容旧接口（内部转发到新接口）============
-	SIEANS_App_CAPI AppStart(void);   // 等价于 AppConnect() + AppStartCapture()
+	SIEANS_App_CAPI AppStart(void);   // 优先列表直连；失败时启动热插拔监听
 	SIEANS_App_CAPI AppStop(void);    // 等价于 AppStopCapture() + AppDisconnect()
 	SIEANS_App_CAPI AppDeinit(void);  // 等价于 AppRelease()
 }
