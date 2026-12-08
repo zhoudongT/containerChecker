@@ -4,17 +4,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Linq.Expressions;
 using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
-using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace ContainerMeasurementSystem
 {
@@ -77,8 +70,7 @@ namespace ContainerMeasurementSystem
         public int width;
         public int height;
     };
-    [Serializable]
-
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
     struct ContainerInfo
     {
         //箱体尺寸
@@ -93,6 +85,7 @@ namespace ContainerMeasurementSystem
         public int centerDepthY;
 
         //超高标志
+        [MarshalAs(UnmanagedType.I1)]
         public bool highFlag;
 
         //积分体积%
@@ -101,13 +94,6 @@ namespace ContainerMeasurementSystem
         public float timeout;
         //有效点位数量
         public int highCheckPoints;
-
-        //预留16分格测量数据
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)]
-        public float[] volumeDetail;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)]
-        public bool[] highFlagDetail;
-
     }
 
 
@@ -164,151 +150,175 @@ namespace ContainerMeasurementSystem
         public delegate void DataInterpretHandler(int type, object objData);
         public event DataInterpretHandler DataInterpreted;
 
+        /// <summary>发布 SDK 数据；没有订阅者时主动释放图像回调的 Bitmap。</summary>
         protected void OnDataInterpreted(int type, object objData)
         {
-            if (DataInterpreted != null)
+            DataInterpretHandler handler = DataInterpreted;
+            if (handler != null)
             {
-                DataInterpreted(type, objData);
+                handler(type, objData);
+            }
+            else if (type == 1 || type == 2)
+            {
+                Bitmap bitmap = objData as Bitmap;
+                if (bitmap != null)
+                {
+                    bitmap.Dispose();
+                }
             }
         }
+
+        /// <summary>发布 SDK 连接状态。</summary>
         protected void OnStateReceived(bool connected,object objData)
         {
-            if (StateReceived != null)
+            StateReceiveHandler handler = StateReceived;
+            if (handler != null)
             {
-                StateReceived(connected,objData);
+                handler(connected,objData);
             }
         }
 
         //应用回调事件 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void AppEvent_Cb(int id, string message);
         //图像回调事件 
-        public unsafe delegate void App_Cb(byte* image, long imagelength);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public unsafe delegate void App_Cb(byte* image, int imagelength);
         //图像回调事件 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public unsafe delegate void AppPm_Cb(IntPtr buf);
 
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppInit")]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppInit", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppInit(IntPtr buf);
 
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppDeinit")]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppDeinit", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppDeinit();
         
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppModuleEnable")]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppModuleEnable", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppModuleEnable(I_SIEANS_LIST propId, App_Cb DataCallBack);
 
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppDataModuleEnable")]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppDataModuleEnable", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppDataModuleEnable(I_SIEANS_LIST propId, AppPm_Cb DataCallBack);
 
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppSetEventCallback")]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppSetEventCallback", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppSetEventCallback(AppEvent_Cb DataCallBack);
         
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppGetLoop", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppGetLoop", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppGetLoop(bool SetBackGround, bool GetHeightGround, int mode);
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppStart", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppStart", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppStart();
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppStop", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppStop", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppStop();
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppCalcOnce", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppCalcOnce", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppCalcOnce();
 
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppReadProperty", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppReadProperty", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppReadProperty(I_SIEANS_LIST propId, IntPtr buf, int buflen);
 
-        [DllImport("VolumeSDK.dll", EntryPoint = "AppWriteProperty", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("VolumeSDK.dll", EntryPoint = "AppWriteProperty", CallingConvention = CallingConvention.Cdecl)]
         public static extern int AppWriteProperty(I_SIEANS_LIST propId, IntPtr buf, int buflen);
         
         App_Cb tYColor_Cb = null;
         App_Cb tYDepth_Cb = null;
         AppEvent_Cb tYEvent_Cb = null;
         AppPm_Cb tYPm_Cb = null;
-        IntPtr datacontent = IntPtr.Zero;
+        private readonly object lifecycleLock = new object();
+        private bool deinitialized;
+
+        /// <summary>加载 SDK 配置并准备托管状态，不在构造阶段启动相机线程。</summary>
         public SieansVolumeSDK()
         {
-            imagecolor = new byte[640 * 480 * 3];
-            depthcolor = new byte[640 * 480 * 3];
             setting = LoadConfigure();
-           
         }
 
 
-        public Setting LoadConfigure() { 
-            
+        /// <summary>从 INI 加载 SDK 参数；缺失或损坏的键使用已确认的默认值。</summary>
+        public Setting LoadConfigure()
+        {
             String filePath = @"./Config/volume.ini";
             IniUtility ini = new IniUtility(filePath);
-            // 写入值
+
+            setting.backDistanceThreshold = 5.0f;
+            setting.backMaxIterations = 1000;
+            setting.heightFilter = 10.0f;
+            setting.heightAlarmCount = 100;
+            setting.volSize = 2;
+            setting.outlierRemovalRadiusSearch = 10.0f;
+            setting.outlierRemovalMinNeighborsInRadius = 50;
+            setting.checkROILength = 0.75f;
+            setting.checkROIWidth = 0.8f;
+            setting.filterHeightUpper = 30.0f;
+            setting.filterHeightDown = 30.0f;
+            setting.cantainrHeight = 270.0f;
+            setting.cantainrLength = 560.0f;
+            setting.cantainrWidth = 355.0f;
+            setting.alignedAndOrdered = 0;
+            setting.fixLength = 0.0f;
+            setting.fixWidth = 0.0f;
+
             if (File.Exists(filePath))
             {
-                setting.backDistanceThreshold = float.Parse(ini.ReadValue("Param", "backDistanceThreshold"));
-                setting.backMaxIterations = int.Parse(ini.ReadValue("Param", "backMaxIterations"));
-                //底部滤波
-                setting.heightFilter =  float.Parse(ini.ReadValue("Param", "heightFilter"));
-                setting.heightAlarmCount = int.Parse(ini.ReadValue("Param", "heightAlarmCount"));
-                //体素滤波
-                setting.volSize = int.Parse(ini.ReadValue("Param", "volSize"));
-                //半径滤波
-                setting.outlierRemovalRadiusSearch = float.Parse(ini.ReadValue("Param", "outlierRemovalRadiusSearch"));
-                setting.outlierRemovalMinNeighborsInRadius = int.Parse(ini.ReadValue("Param", "outlierRemovalMinNeighborsInRadius"));
+                setting.backDistanceThreshold = ReadFloat(ini, "Param", "backDistanceThreshold", setting.backDistanceThreshold);
+                setting.backMaxIterations = ReadInt(ini, "Param", "backMaxIterations", setting.backMaxIterations);
+                setting.heightFilter = ReadFloat(ini, "Param", "heightFilter", setting.heightFilter);
+                setting.heightAlarmCount = ReadInt(ini, "Param", "heightAlarmCount", setting.heightAlarmCount);
+                setting.volSize = ReadInt(ini, "Param", "volSize", setting.volSize);
+                setting.outlierRemovalRadiusSearch = ReadFloat(ini, "Param", "outlierRemovalRadiusSearch", setting.outlierRemovalRadiusSearch);
+                setting.outlierRemovalMinNeighborsInRadius = ReadInt(ini, "Param", "outlierRemovalMinNeighborsInRadius", setting.outlierRemovalMinNeighborsInRadius);
+                setting.checkROILength = ReadFloat(ini, "Param", "checkROILength", setting.checkROILength);
+                setting.checkROIWidth = ReadFloat(ini, "Param", "checkROIWidth", setting.checkROIWidth);
+                setting.filterHeightUpper = ReadFloat(ini, "Param", "filterHeightUpper", setting.filterHeightUpper);
+                setting.filterHeightDown = ReadFloat(ini, "Param", "filterHeightDown", setting.filterHeightDown);
+                setting.cantainrHeight = ReadFloat(ini, "Param", "cantainrHeight", setting.cantainrHeight);
+                setting.cantainrLength = ReadFloat(ini, "Param", "cantainrLength", setting.cantainrLength);
+                setting.cantainrWidth = ReadFloat(ini, "Param", "cantainrWidth", setting.cantainrWidth);
+                setting.alignedAndOrdered = ReadInt(ini, "Param", "alignedAndOrdered", setting.alignedAndOrdered);
+                setting.fixLength = ReadFloat(ini, "Param", "fixLength", setting.fixLength);
+                setting.fixWidth = ReadFloat(ini, "Param", "fixWidth", setting.fixWidth);
 
-                //检测区域百分比长和宽
-                setting.checkROILength = float.Parse(ini.ReadValue("Param", "checkROILength"));
-                setting.checkROIWidth = float.Parse(ini.ReadValue("Param", "checkROIWidth"));
-
-                //截取箱子边沿
-                setting.filterHeightUpper = float.Parse(ini.ReadValue("Param", "filterHeightUpper"));
-                setting.filterHeightDown = float.Parse(ini.ReadValue("Param", "filterHeightDown"));
-                //箱高
-                setting.cantainrHeight = float.Parse(ini.ReadValue("Param", "cantainrHeight"));
-                setting.cantainrLength = float.Parse(ini.ReadValue("Param", "cantainrLength"));
-                setting.cantainrWidth = float.Parse(ini.ReadValue("Param", "cantainrWidth"));
-                setting.alignedAndOrdered = int.Parse(ini.ReadValue("Param", "alignedAndOrdered"));
-                setting.fixLength = float.Parse(ini.ReadValue("Param", "fixLength"));
-                setting.fixWidth = float.Parse(ini.ReadValue("Param", "fixWidth"));
-
-                try
-                {
-                    rearInfoBack.left = int.Parse(ini.ReadValue("BackROI", "left"));
-                    rearInfoBack.top = int.Parse(ini.ReadValue("BackROI", "top"));
-                    rearInfoBack.width = int.Parse(ini.ReadValue("BackROI", "width"));
-                    rearInfoBack.height = int.Parse(ini.ReadValue("BackROI", "height"));
-
-                    rearInfoSafe.left = int.Parse(ini.ReadValue("SafeROI", "left"));
-                    rearInfoSafe.top = int.Parse(ini.ReadValue("SafeROI", "top"));
-                    rearInfoSafe.width = int.Parse(ini.ReadValue("SafeROI", "width"));
-                    rearInfoSafe.height = int.Parse(ini.ReadValue("SafeROI", "height"));
-                }  catch { 
-                
-                }
-            } else {
-
-                setting.backDistanceThreshold = 5;
-                setting.backMaxIterations = 1000;
-                //底部滤波
-                setting.heightFilter = 10.00f;
-                //底部滤波
-                setting.heightAlarmCount = 100;
-                //体素滤波
-                setting.volSize = 2;
-                //半径滤波
-                setting.outlierRemovalRadiusSearch = 10;
-                setting.outlierRemovalMinNeighborsInRadius = 50;
-
-                //检测区域百分比长和宽
-                setting.checkROILength = 0.75f;
-                setting.checkROIWidth = 0.8f;
-
-                //截取箱子边沿
-                setting.filterHeightUpper = 30.0f;
-                setting.filterHeightDown = 30.0f;
-                //箱高
-                setting.cantainrHeight = 270.0f;
-                setting.cantainrLength = 560.0f;
-                setting.cantainrWidth = 355.0f;
-                setting.alignedAndOrdered = 0;
-                setting.fixLength = 0.0f;
-                setting.fixWidth = 0.0f;
-
+                rearInfoBack.left = ReadInt(ini, "BackROI", "left", 0);
+                rearInfoBack.top = ReadInt(ini, "BackROI", "top", 0);
+                rearInfoBack.width = ReadInt(ini, "BackROI", "width", 0);
+                rearInfoBack.height = ReadInt(ini, "BackROI", "height", 0);
+                rearInfoSafe.left = ReadInt(ini, "SafeROI", "left", 0);
+                rearInfoSafe.top = ReadInt(ini, "SafeROI", "top", 0);
+                rearInfoSafe.width = ReadInt(ini, "SafeROI", "width", 0);
+                rearInfoSafe.height = ReadInt(ini, "SafeROI", "height", 0);
             }
+
             SaveConfigure();
             return setting;
+        }
+
+        /// <summary>读取浮点配置，依次兼容当前区域格式和 INI 常用的不变区域格式。</summary>
+        private static float ReadFloat(IniUtility ini, string section, string key, float defaultValue)
+        {
+            string text = ini.ReadValue(section, key);
+            float value;
+            NumberStyles styles = NumberStyles.Float | NumberStyles.AllowThousands;
+            if ((float.TryParse(text, styles, CultureInfo.CurrentCulture, out value)
+                || float.TryParse(text, styles, CultureInfo.InvariantCulture, out value))
+                && !float.IsNaN(value)
+                && !float.IsInfinity(value))
+            {
+                return value;
+            }
+
+            return defaultValue;
+        }
+
+        /// <summary>读取整数配置，解析失败时保留调用方给出的默认值。</summary>
+        private static int ReadInt(IniUtility ini, string section, string key, int defaultValue)
+        {
+            string text = ini.ReadValue(section, key);
+            int value;
+            if (int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out value)
+                || int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                return value;
+            }
+
+            return defaultValue;
         }
         public void SaveConfigure() {
 
@@ -337,27 +347,42 @@ namespace ContainerMeasurementSystem
 
         }
 
+        /// <summary>切换下一轮测量请求标志。</summary>
         public bool Cal(int type)
         {
             getpacknext = !getpacknext;
             return true;
         }
 
-        Thread thstartvol = null;
+        private Thread thstartvol;
+
+        /// <summary>启动唯一的 SDK 轮询线程；已有线程运行时不重复创建。</summary>
         public bool ConnectCamera(object objData)
         {
-            thstartvol = new Thread(new ThreadStart(DisplayVol));
-            thstartvol.IsBackground = true;
-            thstartvol.Start();
-            return true;
+            lock (lifecycleLock)
+            {
+                if (deinitialized)
+                {
+                    return false;
+                }
+
+                if (thstartvol != null && thstartvol.IsAlive)
+                {
+                    return true;
+                }
+
+                getVol_flag = true;
+                thstartvol = new Thread(new ThreadStart(DisplayVol));
+                thstartvol.IsBackground = true;
+                thstartvol.Start();
+                return true;
+            }
         }
         public Setting setting = new Setting();
 
-
-
+        /// <summary>注册原生回调、初始化 SDK，并在后台轮询测量数据直至停止。</summary>
         private unsafe void DisplayVol()
         {
-            GC.Collect();
             //注册回调函数
             tYEvent_Cb = new AppEvent_Cb(Event_Cb);
 
@@ -371,41 +396,61 @@ namespace ContainerMeasurementSystem
 
             int nsizecheckedinfo = Marshal.SizeOf(setting);
             IntPtr intptrcheckedinfo = Marshal.AllocHGlobal(nsizecheckedinfo);
-            Marshal.StructureToPtr(setting, intptrcheckedinfo, true);
-            AppInit(intptrcheckedinfo);
-
-            Marshal.FreeHGlobal(intptrcheckedinfo);
+            try
+            {
+                Marshal.StructureToPtr(setting, intptrcheckedinfo, false);
+                AppInit(intptrcheckedinfo);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(intptrcheckedinfo);
+            }
 
             WriteParam("safe", rearInfoSafe);
             WriteParam("back", rearInfoBack);
-        labelxxx:
-            int nret = AppStart();
-            
-            if (nret == 0)
+
+            try
             {
                 while (getVol_flag)
                 {
-                    getpack = getpacknext;
-                    nret = AppGetLoop(setback, getpack, 0);
-                    if (setback)
-                        setback = false;
-                    Thread.Sleep(100);
+                    int nret = AppStart();
+                    if (nret == 0)
+                    {
+                        while (getVol_flag)
+                        {
+                            getpack = getpacknext;
+                            AppGetLoop(setback, getpack, 0);
+                            if (setback)
+                            {
+                                setback = false;
+                            }
+                            Thread.Sleep(100);
+                        }
+                    }
+                    else
+                    {
+                        // 使用短暂重试间隔，确保 Stop/DeConnectCamera 能在 Join 超时内结束线程。
+                        Thread.Sleep(250);
+                    }
                 }
             }
-            else
+            finally
             {
-                Thread.Sleep(3000);
-                goto labelxxx;
+                lock (lifecycleLock)
+                {
+                    if (ReferenceEquals(thstartvol, Thread.CurrentThread))
+                    {
+                        thstartvol = null;
+                    }
+                }
             }
         }
-        bool cangetvol = false;
-       
+
+        /// <summary>将 SDK 的 44 字节测量结构转换为托管结果并发布。</summary>
         private void Pm_Cb(IntPtr buf)
         {
             try
             {
-                GC.Collect();
-                //getpack = false;
                 ContainerInfo containerInfo = (ContainerInfo)Marshal.PtrToStructure(buf, typeof(ContainerInfo));
                 ResultVolume resultVolume = new ResultVolume();
                 resultVolume.length = containerInfo.length;
@@ -418,29 +463,25 @@ namespace ContainerMeasurementSystem
                 
                 OnDataInterpreted(0, resultVolume);
             }
-            catch(Exception err)
+            catch (Exception ex)
             {
-
+                System.Diagnostics.Debug.WriteLine("解析量方数据失败: " + ex);
             }
         }
 
+        /// <summary>处理 SDK 状态事件，并将设备状态或错误转发给界面。</summary>
         private void Event_Cb(int id, string message)
         {
-            GC.Collect();
             if (id == 0)
             {
                 if (message == "CAMERA_OPEN_SUCCESS")
                 {
-                    //setback = true;
-                    //cangetvol = false;
                     OnStateReceived(true, "");
                     setback = true;
-                    cangetvol = false;
                 }
                 else if (message == "Ready")
                 {
                     setback = false;
-                    getVol_flag = true;
                     getpacknext = true;
                 }
             }
@@ -454,59 +495,64 @@ namespace ContainerMeasurementSystem
                 id = 999;
             OnDataInterpreted(id, message);
         }
-        
-        byte[] imagecolor = new byte[640 * 480 * 3];
-        byte[] depthcolor = new byte[640 * 480 * 3];
 
-        private bool getVol_flag = true;
-        private bool stop_flag = false;
-        private bool setback = true;
-        private bool getpack = false;
-        private bool getpacknext = false;
-        private int gettype = 0;
+        private volatile bool getVol_flag = true;
+        private volatile bool setback = true;
+        private volatile bool getpack;
+        private volatile bool getpacknext;
 
-        
-
-        private unsafe void Color_Cb(byte* imagebuf,long imagelength)
+        /// <summary>复制并解码彩色图缓冲区；发布后的 Bitmap 由界面接管并释放。</summary>
+        private unsafe void Color_Cb(byte* imagebuf, int imagelength)
         {
+            if (imagebuf == null || imagelength <= 0)
+            {
+                return;
+            }
+
             try
             {
-                GC.Collect();
-                imagecolor = new byte[imagelength];
-                for (int i = 0; i < imagelength; i++)
+                byte[] buffer = new byte[imagelength];
+                Marshal.Copy((IntPtr)imagebuf, buffer, 0, imagelength);
+                using (var ms = new MemoryStream(buffer, 0, imagelength))
+                using (var img = Image.FromStream(ms))
                 {
-                    imagecolor[i] = imagebuf[i];
+                    OnDataInterpreted(1, new Bitmap(img));
                 }
-                OnDataInterpreted(1, Image.FromStream(new MemoryStream(imagecolor, 0, (int)imagelength)));
             }
-            catch (Exception err)
+            catch (Exception ex)
             {
-
+                System.Diagnostics.Debug.WriteLine("解码彩色图失败: " + ex);
             }
         }
-        private unsafe void Depth_Cb(byte* imagebuf, long imagelength)
+
+        /// <summary>复制并解码深度图缓冲区；发布后的 Bitmap 由界面接管并释放。</summary>
+        private unsafe void Depth_Cb(byte* imagebuf, int imagelength)
         {
+            if (imagebuf == null || imagelength <= 0)
+            {
+                return;
+            }
+
             try
             {
-                GC.Collect();
-                depthcolor = new byte[imagelength];
-                for (int i = 0; i < imagelength; i++)
+                byte[] buffer = new byte[imagelength];
+                Marshal.Copy((IntPtr)imagebuf, buffer, 0, imagelength);
+                using (var ms = new MemoryStream(buffer, 0, imagelength))
+                using (var img = Image.FromStream(ms))
                 {
-                    depthcolor[i] = imagebuf[i];
+                    OnDataInterpreted(2, new Bitmap(img));
                 }
-                OnDataInterpreted(2, Image.FromStream(new MemoryStream(depthcolor, 0, (int)imagelength)));
             }
-            catch (Exception err)
+            catch (Exception ex)
             {
-
+                System.Diagnostics.Debug.WriteLine("解码深度图失败: " + ex);
             }
         }
-        
-        public  bool DeConnectCamera(object objData)
+
+        /// <summary>停止轮询线程后再停止 SDK，避免原生调用与关闭过程并发。</summary>
+        public bool DeConnectCamera(object objData)
         {
-            getVol_flag = false;
-            AppStop();
-            return true;
+            return StopSdk();
         }
 
         public  bool Install()
@@ -532,58 +578,113 @@ namespace ContainerMeasurementSystem
             return true;
         }
 
+        /// <summary>停止轮询线程后再停止 SDK。</summary>
         public bool Stop()
         {
-            AppStop();
-            return true;
+            return StopSdk();
+        }
+
+        /// <summary>在应用退出时释放 SDK 全局资源；重复调用不会再次反初始化。</summary>
+        public void Deinit()
+        {
+            lock (lifecycleLock)
+            {
+                if (deinitialized)
+                {
+                    return;
+                }
+
+                deinitialized = true;
+            }
+
+            try
+            {
+                AppDeinit();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("SDK 反初始化失败: " + ex);
+            }
+        }
+
+        /// <summary>通知后台轮询退出，等待最多两秒，然后调用原生停止函数。</summary>
+        private bool StopSdk()
+        {
+            getVol_flag = false;
+            Thread worker;
+            lock (lifecycleLock)
+            {
+                worker = thstartvol;
+            }
+
+            if (worker != null && worker.IsAlive && !ReferenceEquals(worker, Thread.CurrentThread))
+            {
+                worker.Join(2000);
+            }
+
+            try
+            {
+                AppStop();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("停止 SDK 失败: " + ex);
+                return false;
+            }
         }
         RearInfo rearInfoBack;
         RearInfo rearInfoSafe;
+
+        /// <summary>将运行参数或 ROI 结构写入 SDK；临时非托管内存始终由本方法释放。</summary>
         public bool WriteParam(object objDataType, object objData)
         {
-            
             string result = objDataType.ToString();
             if (result == "wufw")
             {
             }
             else if (result == "setting")
             {
-                cangetvol = false;
                 getpack = false;
                 setback = false;
                 int nsize = Marshal.SizeOf(setting);
                 IntPtr intcomptr = Marshal.AllocHGlobal(nsize);
-                Marshal.StructureToPtr(setting, intcomptr, true);
                 try
                 {
-                    AppInit(intcomptr);
+                    Marshal.StructureToPtr(setting, intcomptr, false);
+                    AppWriteProperty(I_SIEANS_LIST.I_PROPERTY_int_ALL_SETTING, intcomptr, nsize);
+                }
+                finally
+                {
                     Marshal.FreeHGlobal(intcomptr);
-                    stop_flag = false;
-                } catch { 
-                
                 }
             }
             else
             {
-                cangetvol = false;
                 getpack = false;
                 setback = false;
                 RearInfo rearInfo = (RearInfo)objData;
                 int nsizecheckedinfo = Marshal.SizeOf(rearInfo);
                 IntPtr intptrcheckedinfo = Marshal.AllocHGlobal(nsizecheckedinfo);
-                Marshal.StructureToPtr(rearInfo, intptrcheckedinfo, true);
-                switch (result)
+                try
                 {
-                    case "back":
-                        rearInfoBack = rearInfo;
-                        AppWriteProperty(I_SIEANS_LIST.I_PROPERTY_int_BACK_GROUND_AREA, intptrcheckedinfo, nsizecheckedinfo);
-                        break;
-                    case "safe":
-                        rearInfoSafe = rearInfo;
-                        AppWriteProperty(I_SIEANS_LIST.I_PROPERTY_int_SAFE_GROUND_AREA, intptrcheckedinfo, nsizecheckedinfo);
-                        break;
+                    Marshal.StructureToPtr(rearInfo, intptrcheckedinfo, false);
+                    switch (result)
+                    {
+                        case "back":
+                            rearInfoBack = rearInfo;
+                            AppWriteProperty(I_SIEANS_LIST.I_PROPERTY_int_BACK_GROUND_AREA, intptrcheckedinfo, nsizecheckedinfo);
+                            break;
+                        case "safe":
+                            rearInfoSafe = rearInfo;
+                            AppWriteProperty(I_SIEANS_LIST.I_PROPERTY_int_SAFE_GROUND_AREA, intptrcheckedinfo, nsizecheckedinfo);
+                            break;
+                    }
                 }
-                Marshal.FreeHGlobal(intptrcheckedinfo);
+                finally
+                {
+                    Marshal.FreeHGlobal(intptrcheckedinfo);
+                }
             }
             return true;
         }
