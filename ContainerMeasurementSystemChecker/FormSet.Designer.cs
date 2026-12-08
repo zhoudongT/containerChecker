@@ -40,6 +40,11 @@
             this.collapseItem2 = new AntdUI.CollapseItem();
             this.switchRdist = new AntdUI.Switch();
             this.label11 = new AntdUI.Label();
+            this.labelBottomMargin = new AntdUI.Label();
+            this.labelTopMargin = new AntdUI.Label();
+            this.inputBottomMargin = new AntdUI.InputNumber();
+            this.inputTopMargin = new AntdUI.InputNumber();
+            this.labelFrustum = new AntdUI.Label();
             this.inputDown = new AntdUI.InputNumber();
             this.inputUpper = new AntdUI.InputNumber();
             this.label5 = new AntdUI.Label();
@@ -86,7 +91,7 @@
             this.collapse1.Items.Add(this.collapseItem2);
             this.collapse1.Location = new System.Drawing.Point(0, 52);
             this.collapse1.Name = "collapse1";
-            this.collapse1.Size = new System.Drawing.Size(940, 608);
+            this.collapse1.Size = new System.Drawing.Size(940, 658);
             this.collapse1.TabIndex = 37;
             this.collapse1.Text = "collapse1";
             // 
@@ -157,6 +162,11 @@
             // 
             this.collapseItem2.Controls.Add(this.switchRdist);
             this.collapseItem2.Controls.Add(this.label11);
+            this.collapseItem2.Controls.Add(this.labelBottomMargin);
+            this.collapseItem2.Controls.Add(this.labelTopMargin);
+            this.collapseItem2.Controls.Add(this.inputBottomMargin);
+            this.collapseItem2.Controls.Add(this.inputTopMargin);
+            this.collapseItem2.Controls.Add(this.labelFrustum);
             this.collapseItem2.Controls.Add(this.inputDown);
             this.collapseItem2.Controls.Add(this.inputUpper);
             this.collapseItem2.Controls.Add(this.label5);
@@ -179,7 +189,7 @@
             // 
             // switchRdist
             // 
-            this.switchRdist.Location = new System.Drawing.Point(161, 230);
+            this.switchRdist.Location = new System.Drawing.Point(161, 275);
             this.switchRdist.Name = "switchRdist";
             this.switchRdist.Size = new System.Drawing.Size(99, 42);
             this.switchRdist.TabIndex = 118;
@@ -188,17 +198,96 @@
             // label11
             // 
             this.label11.Font = new System.Drawing.Font("幼圆", 14.25F);
-            this.label11.Location = new System.Drawing.Point(1, 240);
+            this.label11.Location = new System.Drawing.Point(1, 285);
             this.label11.Name = "label11";
             this.label11.Size = new System.Drawing.Size(150, 23);
             this.label11.TabIndex = 117;
             this.label11.Text = "深度图对齐";
             this.label11.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
             // 
+            // labelBottomMargin
+            //
+            this.labelBottomMargin.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
+            this.labelBottomMargin.Location = new System.Drawing.Point(320, 211);
+            this.labelBottomMargin.Name = "labelBottomMargin";
+            this.labelBottomMargin.Size = new System.Drawing.Size(140, 18);
+            this.labelBottomMargin.TabIndex = 123;
+            this.labelBottomMargin.Text = "底边 (mm)";
+            this.labelBottomMargin.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
+            //
+            // labelTopMargin
+            //
+            this.labelTopMargin.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
+            this.labelTopMargin.Location = new System.Drawing.Point(161, 211);
+            this.labelTopMargin.Name = "labelTopMargin";
+            this.labelTopMargin.Size = new System.Drawing.Size(140, 18);
+            this.labelTopMargin.TabIndex = 122;
+            this.labelTopMargin.Text = "顶边 (mm)";
+            this.labelTopMargin.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
+            //
+            // inputBottomMargin
+            //
+            this.inputBottomMargin.DecimalPlaces = 0;
+            this.inputBottomMargin.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.inputBottomMargin.Location = new System.Drawing.Point(320, 230);
+            this.inputBottomMargin.Maximum = new decimal(new int[] {
+            250,
+            0,
+            0,
+            0});
+            this.inputBottomMargin.Minimum = new decimal(new int[] {
+            0,
+            0,
+            0,
+            0});
+            this.inputBottomMargin.Name = "inputBottomMargin";
+            this.inputBottomMargin.Size = new System.Drawing.Size(140, 34);
+            this.inputBottomMargin.TabIndex = 121;
+            this.inputBottomMargin.Text = "65";
+            this.inputBottomMargin.Value = new decimal(new int[] {
+            65,
+            0,
+            0,
+            0});
+            //
+            // inputTopMargin
+            //
+            this.inputTopMargin.DecimalPlaces = 0;
+            this.inputTopMargin.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.inputTopMargin.Location = new System.Drawing.Point(161, 230);
+            this.inputTopMargin.Maximum = new decimal(new int[] {
+            200,
+            0,
+            0,
+            0});
+            this.inputTopMargin.Minimum = new decimal(new int[] {
+            0,
+            0,
+            0,
+            0});
+            this.inputTopMargin.Name = "inputTopMargin";
+            this.inputTopMargin.Size = new System.Drawing.Size(140, 34);
+            this.inputTopMargin.TabIndex = 120;
+            this.inputTopMargin.Text = "20";
+            this.inputTopMargin.Value = new decimal(new int[] {
+            20,
+            0,
+            0,
+            0});
+            //
+            // labelFrustum
+            //
+            this.labelFrustum.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.labelFrustum.Location = new System.Drawing.Point(1, 230);
+            this.labelFrustum.Name = "labelFrustum";
+            this.labelFrustum.Size = new System.Drawing.Size(151, 34);
+            this.labelFrustum.TabIndex = 119;
+            this.labelFrustum.Text = "梯形切边（mm）";
+            //
             // inputDown
             // 
             this.inputDown.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputDown.Location = new System.Drawing.Point(320, 190);
+            this.inputDown.Location = new System.Drawing.Point(320, 174);
             this.inputDown.Maximum = new decimal(new int[] {
             999,
             0,
@@ -217,7 +306,7 @@
             // inputUpper
             // 
             this.inputUpper.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputUpper.Location = new System.Drawing.Point(161, 190);
+            this.inputUpper.Location = new System.Drawing.Point(161, 174);
             this.inputUpper.Maximum = new decimal(new int[] {
             999,
             0,
@@ -236,7 +325,7 @@
             // label5
             // 
             this.label5.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label5.Location = new System.Drawing.Point(1, 190);
+            this.label5.Location = new System.Drawing.Point(1, 174);
             this.label5.Name = "label5";
             this.label5.Size = new System.Drawing.Size(151, 34);
             this.label5.TabIndex = 114;
@@ -251,7 +340,7 @@
             0,
             0,
             65536});
-            this.inputROIWidth.Location = new System.Drawing.Point(321, 150);
+            this.inputROIWidth.Location = new System.Drawing.Point(321, 138);
             this.inputROIWidth.Maximum = new decimal(new int[] {
             1,
             0,
@@ -275,7 +364,7 @@
             // label3
             // 
             this.label3.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label3.Location = new System.Drawing.Point(0, 150);
+            this.label3.Location = new System.Drawing.Point(0, 138);
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(151, 34);
             this.label3.TabIndex = 112;
@@ -290,7 +379,7 @@
             0,
             0,
             65536});
-            this.inputROILength.Location = new System.Drawing.Point(162, 150);
+            this.inputROILength.Location = new System.Drawing.Point(162, 138);
             this.inputROILength.Maximum = new decimal(new int[] {
             1,
             0,
@@ -314,7 +403,7 @@
             // inputOutlierRemovalRadiusSearch
             // 
             this.inputOutlierRemovalRadiusSearch.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputOutlierRemovalRadiusSearch.Location = new System.Drawing.Point(161, 110);
+            this.inputOutlierRemovalRadiusSearch.Location = new System.Drawing.Point(161, 102);
             this.inputOutlierRemovalRadiusSearch.Maximum = new decimal(new int[] {
             999,
             0,
@@ -333,7 +422,7 @@
             // label2
             // 
             this.label2.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label2.Location = new System.Drawing.Point(0, 110);
+            this.label2.Location = new System.Drawing.Point(0, 102);
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(151, 34);
             this.label2.TabIndex = 109;
@@ -342,17 +431,17 @@
             // inputVolSize
             // 
             this.inputVolSize.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputVolSize.Location = new System.Drawing.Point(161, 70);
+            this.inputVolSize.Location = new System.Drawing.Point(161, 66);
             this.inputVolSize.Maximum = new decimal(new int[] {
-            999,
+            100,
             0,
             0,
             0});
             this.inputVolSize.Minimum = new decimal(new int[] {
-            999,
+            1,
             0,
             0,
-            -2147483648});
+            0});
             this.inputVolSize.Name = "inputVolSize";
             this.inputVolSize.Size = new System.Drawing.Size(140, 34);
             this.inputVolSize.TabIndex = 108;
@@ -361,7 +450,7 @@
             // label4
             // 
             this.label4.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label4.Location = new System.Drawing.Point(0, 70);
+            this.label4.Location = new System.Drawing.Point(0, 66);
             this.label4.Name = "label4";
             this.label4.Size = new System.Drawing.Size(151, 34);
             this.label4.TabIndex = 107;
@@ -435,7 +524,7 @@
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.White;
-            this.ClientSize = new System.Drawing.Size(940, 660);
+            this.ClientSize = new System.Drawing.Size(940, 710);
             this.Controls.Add(this.collapse1);
             this.Controls.Add(this.windowBar);
             this.Name = "FormSet";
@@ -476,6 +565,11 @@
         private AntdUI.InputNumber inputUpper;
         private AntdUI.Switch switchRdist;
         private AntdUI.Label label11;
+        private AntdUI.Label labelFrustum;
+        private AntdUI.InputNumber inputTopMargin;
+        private AntdUI.InputNumber inputBottomMargin;
+        private AntdUI.Label labelTopMargin;
+        private AntdUI.Label labelBottomMargin;
         private AntdUI.Input inputRequestUrl;
         private AntdUI.Label label7;
     }
