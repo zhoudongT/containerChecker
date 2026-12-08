@@ -60,6 +60,8 @@ namespace ContainerMeasurementSystem
         public int alignedAndOrdered;
         public float fixLength;
         public float fixWidth;
+        public float topMargin;
+        public float bottomMargin;
     };
 
     [Serializable]
@@ -255,6 +257,8 @@ namespace ContainerMeasurementSystem
             setting.alignedAndOrdered = 0;
             setting.fixLength = 0.0f;
             setting.fixWidth = 0.0f;
+            setting.topMargin = 20.0f;
+            setting.bottomMargin = 65.0f;
 
             if (File.Exists(filePath))
             {
@@ -275,6 +279,8 @@ namespace ContainerMeasurementSystem
                 setting.alignedAndOrdered = ReadInt(ini, "Param", "alignedAndOrdered", setting.alignedAndOrdered);
                 setting.fixLength = ReadFloat(ini, "Param", "fixLength", setting.fixLength);
                 setting.fixWidth = ReadFloat(ini, "Param", "fixWidth", setting.fixWidth);
+                setting.topMargin = ReadFloat(ini, "Param", "topMargin", 20.0f);
+                setting.bottomMargin = ReadFloat(ini, "Param", "bottomMargin", 65.0f);
 
                 rearInfoBack.left = ReadInt(ini, "BackROI", "left", 0);
                 rearInfoBack.top = ReadInt(ini, "BackROI", "top", 0);
@@ -320,7 +326,9 @@ namespace ContainerMeasurementSystem
 
             return defaultValue;
         }
-        public void SaveConfigure() {
+        /// <summary>将当前 SDK 参数写回 INI 配置文件。</summary>
+        public void SaveConfigure()
+        {
 
             String filePath = @"./Config/volume.ini";
             IniUtility ini = new IniUtility(filePath);
@@ -342,6 +350,8 @@ namespace ContainerMeasurementSystem
             ini.WriteValue("Param", "alignedAndOrdered", setting.alignedAndOrdered + "");
             ini.WriteValue("Param", "fixLength", setting.fixLength + "");
             ini.WriteValue("Param", "fixWidth", setting.fixWidth + "");
+            ini.WriteValue("Param", "topMargin", setting.topMargin.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("Param", "bottomMargin", setting.bottomMargin.ToString(CultureInfo.InvariantCulture));
 
 
 
