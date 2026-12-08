@@ -4,8 +4,6 @@
 #include "pch.h"
 #include <pcl/io/ply_io.h>
 #include <queue>
-#include <thread>
-#include <chrono>
 #include <boost/thread/mutex.hpp>
 #include <boost/thread/condition_variable.hpp>
 #include <boost/thread/lock_guard.hpp>
@@ -139,6 +137,7 @@ static boost::thread g_workerThread;
 static void WorkerThreadFunc();
 static void StartWorkerIfNeeded();
 static void StopWorker();
+bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, pcl::PointCloud<pcl::PointXYZ>::Ptr output_cloud);
 
 // 更明确的变量命名
 std::tuple<double, double, double> rotatePoint(double x, double y, double z)
@@ -610,13 +609,16 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 
 #undef callbackevent
 
+#pragma managed(push, off)
 static void WorkerThreadFunc()
 {
 	while (g_workerRunning) {
 		CloudTask t;
 		{
 			boost::unique_lock<boost::mutex> lock(g_queueMutex);
-			g_queueCond.wait(lock, [] { return !g_taskQueue.empty() || !g_workerRunning; });
+			while (g_taskQueue.empty() && g_workerRunning) {
+				g_queueCond.wait(lock);
+			}
 			if (!g_workerRunning) break;
 			if (g_taskQueue.empty()) continue;
 			t = std::move(g_taskQueue.front());
@@ -647,6 +649,7 @@ static void WorkerThreadFunc()
 		}
 	}
 }
+#pragma managed(pop)
 
 static void StartWorkerIfNeeded()
 {
@@ -1164,7 +1167,7 @@ SIEANS_STATUS AppConnectByList(void)
 	std::string filename = (alignedAndOrdered == 1) ? "AlignedAndOrdered.json" : "NotAlignedAndOrdered.json";
 	int ret = AS_SDK_OpenCamera(newdev, filename.c_str());
 	if (ret < 0) {
-		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+		Sleep(1500);
 		ret = AS_SDK_OpenCamera(newdev, filename.c_str());
 	}
 	if (ret < 0) {
