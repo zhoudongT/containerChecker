@@ -1,6 +1,7 @@
 ﻿using ContainerMeasurementSystem.Properties;
 using SieansCommon;
 using System;
+using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 
@@ -31,6 +32,8 @@ namespace ContainerMeasurementSystem
             SetClampedValue(inputBottomMargin, RunMain.setting.bottomMargin);
             switchRdist.Checked = RunMain.setting.alignedAndOrdered == 1;
             WireTouchKeyboards();
+            inputRequestUrl.TextChanged += InputRequestUrl_TextChanged;
+            ApplyLocalization();
         }
 
         /// <summary>安全保存界面配置；无效文本保留此前的有效值。</summary>
@@ -85,69 +88,120 @@ namespace ContainerMeasurementSystem
                 RunMain.setting.alignedAndOrdered = 0;
             }
 
-            Settings.Default.RequestUrl = inputRequestUrl.Text;
+            string normalizedRequestUrl;
+            if (TouchKeyboardForm.TryValidateIpPort(inputRequestUrl.Text, out normalizedRequestUrl))
+            {
+                Settings.Default.RequestUrl = normalizedRequestUrl;
+            }
+
             Settings.Default.Save();
+        }
+
+        /// <summary>刷新设置页全部控件、服务器占位文字和当前格式提示。</summary>
+        private void ApplyLocalization()
+        {
+            LanguageManager.ApplyLanguage(this);
+            inputRequestUrl.PlaceholderText = LanguageManager.GetText("FormSet.ServerPlaceholder");
+            UpdateServerHint();
+        }
+
+        /// <summary>物理键盘修改服务器地址时立即刷新格式提示状态。</summary>
+        private void InputRequestUrl_TextChanged(object sender, EventArgs e)
+        {
+            UpdateServerHint();
+        }
+
+        /// <summary>根据服务器地址合法性显示灰色格式提示或红色纠错提示。</summary>
+        private void UpdateServerHint()
+        {
+            string normalized;
+            bool isValid = TouchKeyboardForm.TryValidateIpPort(inputRequestUrl.Text, out normalized);
+            lblServerHint.Text = LanguageManager.GetText(
+                isValid ? "FormSet.ServerHint" : "FormSet.ServerHintInvalid");
+            lblServerHint.ForeColor = isValid
+                ? Color.FromArgb(107, 114, 128)
+                : Color.FromArgb(220, 38, 38);
         }
 
         /// <summary>为设置页中的全部文本和数值输入连接触屏键盘。</summary>
         private void WireTouchKeyboards()
         {
-            WireFullKeyboard(inputDeviceNo, "工作台编号");
-            WireFullKeyboard(inputRequestUrl, "服务器地址");
-            WireNumericTextKeyboard(inputLength, "箱规-长 (mm)", false, 50M, 3000M);
-            WireNumericTextKeyboard(inputWidth, "箱规-宽 (mm)", false, 50M, 3000M);
-            WireNumericTextKeyboard(inputHeight, "箱规-高 (mm)", false, 50M, 3000M);
+            WireFullKeyboard(inputDeviceNo, "Keyboard.Title.DeviceNo");
+            WireIpPortKeyboard(inputRequestUrl, "Keyboard.Title.Server");
+            WireNumericTextKeyboard(inputLength, "Keyboard.Title.BoxLength", false, 50M, 3000M);
+            WireNumericTextKeyboard(inputWidth, "Keyboard.Title.BoxWidth", false, 50M, 3000M);
+            WireNumericTextKeyboard(inputHeight, "Keyboard.Title.BoxHeight", false, 50M, 3000M);
             WireNumericKeyboard(
                 inputHeightFilter,
-                "过滤高度 (mm)",
+                "Keyboard.Title.HeightFilter",
                 true,
                 inputHeightFilter.Minimum,
                 inputHeightFilter.Maximum);
-            WireNumericKeyboard(inputVolSize, "体素滤波 (mm)", false, 1M, 100M);
+            WireNumericKeyboard(inputVolSize, "Keyboard.Title.VoxelSize", false, 1M, 100M);
             WireNumericKeyboard(
                 inputOutlierRemovalRadiusSearch,
-                "半径滤波 (mm)",
+                "Keyboard.Title.RadiusFilter",
                 true,
                 inputOutlierRemovalRadiusSearch.Minimum,
                 inputOutlierRemovalRadiusSearch.Maximum);
             WireNumericKeyboard(
                 inputROILength,
-                "可用容积-长比例",
+                "Keyboard.Title.RoiLength",
                 true,
                 inputROILength.Minimum,
                 inputROILength.Maximum);
             WireNumericKeyboard(
                 inputROIWidth,
-                "可用容积-宽比例",
+                "Keyboard.Title.RoiWidth",
                 true,
                 inputROIWidth.Minimum,
                 inputROIWidth.Maximum);
             WireNumericKeyboard(
                 inputUpper,
-                "上采样 (mm)",
+                "Keyboard.Title.UpperBand",
                 true,
                 inputUpper.Minimum,
                 inputUpper.Maximum);
             WireNumericKeyboard(
                 inputDown,
-                "下采样 (mm)",
+                "Keyboard.Title.LowerBand",
                 true,
                 inputDown.Minimum,
                 inputDown.Maximum);
-            WireNumericKeyboard(inputTopMargin, "梯形顶边切边 (mm)", true, 0M, 200M);
-            WireNumericKeyboard(inputBottomMargin, "梯形底边切边 (mm)", true, 0M, 250M);
+            WireNumericKeyboard(inputTopMargin, "Keyboard.Title.TopMargin", true, 0M, 200M);
+            WireNumericKeyboard(inputBottomMargin, "Keyboard.Title.BottomMargin", true, 0M, 250M);
         }
 
         /// <summary>为普通文本输入连接完整触屏键盘。</summary>
-        private void WireFullKeyboard(AntdUI.Input control, string title)
+        private void WireFullKeyboard(AntdUI.Input control, string titleKey)
         {
             control.MouseClick += delegate
             {
                 string result;
                 if (ShowTouchKeyboard(
-                    title,
+                    LanguageManager.GetText(titleKey),
                     control.Text,
                     TouchKeyboardMode.Full,
+                    false,
+                    null,
+                    null,
+                    out result))
+                {
+                    control.Text = result;
+                }
+            };
+        }
+
+        /// <summary>为服务器输入连接专用 IPv4:Port 触屏键盘。</summary>
+        private void WireIpPortKeyboard(AntdUI.Input control, string titleKey)
+        {
+            control.MouseClick += delegate
+            {
+                string result;
+                if (ShowTouchKeyboard(
+                    LanguageManager.GetText(titleKey),
+                    control.Text,
+                    TouchKeyboardMode.IpPort,
                     false,
                     null,
                     null,
@@ -161,7 +215,7 @@ namespace ContainerMeasurementSystem
         /// <summary>为存放整数或小数文本的普通输入连接数字触屏键盘。</summary>
         private void WireNumericTextKeyboard(
             AntdUI.Input control,
-            string title,
+            string titleKey,
             bool allowDecimal,
             decimal? minimum,
             decimal? maximum)
@@ -170,7 +224,7 @@ namespace ContainerMeasurementSystem
             {
                 string result;
                 if (ShowTouchKeyboard(
-                    title,
+                    LanguageManager.GetText(titleKey),
                     control.Text,
                     TouchKeyboardMode.Numeric,
                     allowDecimal,
@@ -186,7 +240,7 @@ namespace ContainerMeasurementSystem
         /// <summary>为 AntdUI 数值输入的文本区连接键盘，同时保留右侧步进按钮功能。</summary>
         private void WireNumericKeyboard(
             AntdUI.InputNumber control,
-            string title,
+            string titleKey,
             bool allowDecimal,
             decimal? minimum,
             decimal? maximum)
@@ -200,7 +254,7 @@ namespace ContainerMeasurementSystem
 
                 string result;
                 if (!ShowTouchKeyboard(
-                    title,
+                    LanguageManager.GetText(titleKey),
                     control.Value.ToString(CultureInfo.InvariantCulture),
                     TouchKeyboardMode.Numeric,
                     allowDecimal,

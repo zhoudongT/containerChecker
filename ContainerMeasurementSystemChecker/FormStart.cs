@@ -9,11 +9,24 @@ namespace ContainerMeasurementSystem
 {
     public partial class FormStart : AntdUI.Window
     {
+        private enum WarnState
+        {
+            None,
+            Normal,
+            OverHeight
+        }
+
         bool dispDepthType = true;
         SieansVolumeSDK sieansVolumeSDK;
+
+        private WarnState _lastWarnState = WarnState.Normal;
+
+        /// <summary>加载已保存语言，初始化界面和 SDK，并应用当前语言文本。</summary>
         public FormStart()
         {
+            LanguageManager.LoadSavedLanguage();
             InitializeComponent();
+            ApplyLocalization();
             sieansVolumeSDK = new SieansVolumeSDK();
 
             btnCheckSafe.Enabled = !dispDepthType;
@@ -24,6 +37,55 @@ namespace ContainerMeasurementSystem
             sieansVolumeSDK.StateReceived += new SieansVolumeSDK.StateReceiveHandler(ThreadStateReceived);
 
             initConfig();
+        }
+
+        /// <summary>刷新主窗口全部静态文本、语言切换按钮和动态警告状态。</summary>
+        private void ApplyLocalization()
+        {
+            bool showsDefaultAlert = alertMessage.Text == "暂无警告"
+                || alertMessage.Text == "No warnings";
+            LanguageManager.ApplyLanguage(this);
+            btn_lang.Text = LanguageManager.GetText("Language.Toggle");
+            ApplyWarnStateText();
+
+            if (showsDefaultAlert)
+            {
+                alertMessage.Text = LanguageManager.GetText("Status.NoWarnings");
+            }
+        }
+
+        /// <summary>切换中英文并立即刷新当前主窗口。</summary>
+        private void btn_lang_Click(object sender, EventArgs e)
+        {
+            LanguageManager.ToggleLanguage();
+            ApplyLocalization();
+        }
+
+        /// <summary>记录并显示测量警告状态，使语言切换后可重新生成对应文本。</summary>
+        private void SetWarnState(WarnState state)
+        {
+            _lastWarnState = state;
+            ApplyWarnStateText();
+        }
+
+        /// <summary>按当前语言显示最后一次警告状态，并同步状态颜色。</summary>
+        private void ApplyWarnStateText()
+        {
+            if (_lastWarnState == WarnState.OverHeight)
+            {
+                lblWarn.Text = LanguageManager.GetText("Warning.OverHeight");
+                lblWarn.ForeColor = Color.Red;
+            }
+            else if (_lastWarnState == WarnState.Normal)
+            {
+                lblWarn.Text = LanguageManager.GetText("Warning.Normal");
+                lblWarn.ForeColor = Color.Green;
+            }
+            else
+            {
+                lblWarn.Text = LanguageManager.GetText("Warning.None");
+                lblWarn.ForeColor = Color.Gray;
+            }
         }
 
         private void initConfig()
@@ -204,8 +266,7 @@ namespace ContainerMeasurementSystem
                                     if (Math.Abs(RunMain.CantianerLength - length) >= 8 || Math.Abs(RunMain.CantianerWidth - width) >= 8)
                                     {
                                         alertMessage.Icon = AntdUI.TType.Error;
-                                        lblWarn.Text = "超高";
-                                        lblWarn.ForeColor = Color.Red;
+                                        SetWarnState(WarnState.OverHeight);
                                         lblSize.Text = Math.Round(containerInfo.length, 0) + " x " + Math.Round(containerInfo.width, 0);
                                         volune.volume = 0;
                                         uploadmeasure("OVER_HEIGHT", "0");
@@ -216,15 +277,13 @@ namespace ContainerMeasurementSystem
 
                                         if (containerInfo.highFlag)
                                         {
-                                            lblWarn.Text = "超高";
-                                            lblWarn.ForeColor = Color.Red;
+                                            SetWarnState(WarnState.OverHeight);
                                             messageCode = "OVER_HEIGHT";
 
                                         }
                                         else
                                         {
-                                            lblWarn.Text = "正常";
-                                            lblWarn.ForeColor = Color.Green;
+                                            SetWarnState(WarnState.Normal);
                                         }
                                         lblSize.Text = Math.Round(containerInfo.length, 0) + " x " + Math.Round(containerInfo.width, 0);
                                         uploadmeasure(messageCode, Math.Round(containerInfo.volume, 1) + "");
@@ -455,6 +514,8 @@ namespace ContainerMeasurementSystem
             {
                 formSet.ShowDialog();
             }
+
+            ApplyLocalization();
 
             sieansVolumeSDK.setting = RunMain.setting;
             sieansVolumeSDK.SaveConfigure();

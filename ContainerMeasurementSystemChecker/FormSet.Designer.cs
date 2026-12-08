@@ -37,6 +37,7 @@
             this.label1 = new AntdUI.Label();
             this.inputDeviceNo = new AntdUI.Input();
             this.label20 = new AntdUI.Label();
+            this.lblServerHint = new AntdUI.Label();
             this.collapseItem2 = new AntdUI.CollapseItem();
             this.switchRdist = new AntdUI.Switch();
             this.label11 = new AntdUI.Label();
@@ -98,6 +99,7 @@
             // collapseItem1
             // 
             this.collapseItem1.Controls.Add(this.inputRequestUrl);
+            this.collapseItem1.Controls.Add(this.lblServerHint);
             this.collapseItem1.Controls.Add(this.label7);
             this.collapseItem1.Controls.Add(this.inputHeight);
             this.collapseItem1.Controls.Add(this.inputWidth);
@@ -158,6 +160,17 @@
             this.label20.Text = "工作台";
             this.label20.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             // 
+            // lblServerHint
+            //
+            this.lblServerHint.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblServerHint.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(114)))), ((int)(((byte)(128)))));
+            this.lblServerHint.Location = new System.Drawing.Point(382, 63);
+            this.lblServerHint.Name = "lblServerHint";
+            this.lblServerHint.Size = new System.Drawing.Size(517, 18);
+            this.lblServerHint.TabIndex = 55;
+            this.lblServerHint.Text = "IP:端口，例如 192.168.1.100:8080";
+            this.lblServerHint.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
             // collapseItem2
             // 
             this.collapseItem2.Controls.Add(this.switchRdist);
@@ -189,7 +202,7 @@
             // 
             // switchRdist
             // 
-            this.switchRdist.Location = new System.Drawing.Point(161, 275);
+            this.switchRdist.Location = new System.Drawing.Point(181, 275);
             this.switchRdist.Name = "switchRdist";
             this.switchRdist.Size = new System.Drawing.Size(99, 42);
             this.switchRdist.TabIndex = 118;
@@ -200,7 +213,7 @@
             this.label11.Font = new System.Drawing.Font("幼圆", 14.25F);
             this.label11.Location = new System.Drawing.Point(1, 285);
             this.label11.Name = "label11";
-            this.label11.Size = new System.Drawing.Size(150, 23);
+            this.label11.Size = new System.Drawing.Size(175, 23);
             this.label11.TabIndex = 117;
             this.label11.Text = "深度图对齐";
             this.label11.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
@@ -208,7 +221,7 @@
             // labelBottomMargin
             //
             this.labelBottomMargin.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
-            this.labelBottomMargin.Location = new System.Drawing.Point(320, 211);
+            this.labelBottomMargin.Location = new System.Drawing.Point(340, 211);
             this.labelBottomMargin.Name = "labelBottomMargin";
             this.labelBottomMargin.Size = new System.Drawing.Size(140, 18);
             this.labelBottomMargin.TabIndex = 123;
@@ -218,7 +231,7 @@
             // labelTopMargin
             //
             this.labelTopMargin.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
-            this.labelTopMargin.Location = new System.Drawing.Point(161, 211);
+            this.labelTopMargin.Location = new System.Drawing.Point(181, 211);
             this.labelTopMargin.Name = "labelTopMargin";
             this.labelTopMargin.Size = new System.Drawing.Size(140, 18);
             this.labelTopMargin.TabIndex = 122;
@@ -229,7 +242,7 @@
             //
             this.inputBottomMargin.DecimalPlaces = 0;
             this.inputBottomMargin.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputBottomMargin.Location = new System.Drawing.Point(320, 230);
+            this.inputBottomMargin.Location = new System.Drawing.Point(340, 230);
             this.inputBottomMargin.Maximum = new decimal(new int[] {
             250,
             0,
@@ -254,7 +267,7 @@
             //
             this.inputTopMargin.DecimalPlaces = 0;
             this.inputTopMargin.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputTopMargin.Location = new System.Drawing.Point(161, 230);
+            this.inputTopMargin.Location = new System.Drawing.Point(181, 230);
             this.inputTopMargin.Maximum = new decimal(new int[] {
             200,
             0,
@@ -280,14 +293,14 @@
             this.labelFrustum.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.labelFrustum.Location = new System.Drawing.Point(1, 230);
             this.labelFrustum.Name = "labelFrustum";
-            this.labelFrustum.Size = new System.Drawing.Size(151, 34);
+            this.labelFrustum.Size = new System.Drawing.Size(175, 34);
             this.labelFrustum.TabIndex = 119;
             this.labelFrustum.Text = "梯形切边（mm）";
             //
             // inputDown
             // 
             this.inputDown.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputDown.Location = new System.Drawing.Point(320, 174);
+            this.inputDown.Location = new System.Drawing.Point(340, 174);
             this.inputDown.Maximum = new decimal(new int[] {
             999,
             0,
@@ -306,7 +319,7 @@
             // inputUpper
             // 
             this.inputUpper.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputUpper.Location = new System.Drawing.Point(161, 174);
+            this.inputUpper.Location = new System.Drawing.Point(181, 174);
             this.inputUpper.Maximum = new decimal(new int[] {
             999,
             0,
@@ -327,7 +340,7 @@
             this.label5.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.label5.Location = new System.Drawing.Point(1, 174);
             this.label5.Name = "label5";
-            this.label5.Size = new System.Drawing.Size(151, 34);
+            this.label5.Size = new System.Drawing.Size(175, 34);
             this.label5.TabIndex = 114;
             this.label5.Text = "上下采样（mm）";
             // 
@@ -340,7 +353,7 @@
             0,
             0,
             65536});
-            this.inputROIWidth.Location = new System.Drawing.Point(321, 138);
+            this.inputROIWidth.Location = new System.Drawing.Point(340, 138);
             this.inputROIWidth.Maximum = new decimal(new int[] {
             1,
             0,
@@ -366,7 +379,7 @@
             this.label3.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.label3.Location = new System.Drawing.Point(0, 138);
             this.label3.Name = "label3";
-            this.label3.Size = new System.Drawing.Size(151, 34);
+            this.label3.Size = new System.Drawing.Size(175, 34);
             this.label3.TabIndex = 112;
             this.label3.Text = "可用容积（%）";
             // 
@@ -379,7 +392,7 @@
             0,
             0,
             65536});
-            this.inputROILength.Location = new System.Drawing.Point(162, 138);
+            this.inputROILength.Location = new System.Drawing.Point(181, 138);
             this.inputROILength.Maximum = new decimal(new int[] {
             1,
             0,
@@ -403,7 +416,7 @@
             // inputOutlierRemovalRadiusSearch
             // 
             this.inputOutlierRemovalRadiusSearch.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputOutlierRemovalRadiusSearch.Location = new System.Drawing.Point(161, 102);
+            this.inputOutlierRemovalRadiusSearch.Location = new System.Drawing.Point(181, 102);
             this.inputOutlierRemovalRadiusSearch.Maximum = new decimal(new int[] {
             999,
             0,
@@ -424,14 +437,14 @@
             this.label2.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.label2.Location = new System.Drawing.Point(0, 102);
             this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(151, 34);
+            this.label2.Size = new System.Drawing.Size(175, 34);
             this.label2.TabIndex = 109;
             this.label2.Text = "半径滤波（mm）";
             // 
             // inputVolSize
             // 
             this.inputVolSize.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputVolSize.Location = new System.Drawing.Point(161, 66);
+            this.inputVolSize.Location = new System.Drawing.Point(181, 66);
             this.inputVolSize.Maximum = new decimal(new int[] {
             100,
             0,
@@ -452,7 +465,7 @@
             this.label4.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.label4.Location = new System.Drawing.Point(0, 66);
             this.label4.Name = "label4";
-            this.label4.Size = new System.Drawing.Size(151, 34);
+            this.label4.Size = new System.Drawing.Size(175, 34);
             this.label4.TabIndex = 107;
             this.label4.Text = "体素滤波（mm）";
             // 
@@ -469,7 +482,7 @@
             this.divider2.Location = new System.Drawing.Point(3, 3);
             this.divider2.Name = "divider2";
             this.divider2.Orientation = AntdUI.TOrientation.Left;
-            this.divider2.Size = new System.Drawing.Size(298, 26);
+            this.divider2.Size = new System.Drawing.Size(318, 26);
             this.divider2.TabIndex = 106;
             this.divider2.Text = "参数设置";
             this.divider2.TextPadding = 1.2F;
@@ -478,7 +491,7 @@
             // inputHeightFilter
             // 
             this.inputHeightFilter.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputHeightFilter.Location = new System.Drawing.Point(161, 30);
+            this.inputHeightFilter.Location = new System.Drawing.Point(181, 30);
             this.inputHeightFilter.Maximum = new decimal(new int[] {
             999,
             0,
@@ -499,7 +512,7 @@
             this.label6.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.label6.Location = new System.Drawing.Point(0, 30);
             this.label6.Name = "label6";
-            this.label6.Size = new System.Drawing.Size(151, 34);
+            this.label6.Size = new System.Drawing.Size(175, 34);
             this.label6.TabIndex = 104;
             this.label6.Text = "过滤高度（mm）";
             // 
@@ -514,7 +527,7 @@
             // 
             this.label7.Location = new System.Drawing.Point(286, 29);
             this.label7.Name = "label7";
-            this.label7.Size = new System.Drawing.Size(64, 23);
+            this.label7.Size = new System.Drawing.Size(80, 23);
             this.label7.TabIndex = 53;
             this.label7.Text = "服务器";
             this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -572,5 +585,6 @@
         private AntdUI.Label labelBottomMargin;
         private AntdUI.Input inputRequestUrl;
         private AntdUI.Label label7;
+        private AntdUI.Label lblServerHint;
     }
 }

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Windows.Forms;
 
 namespace ContainerMeasurementSystem
@@ -10,7 +12,8 @@ namespace ContainerMeasurementSystem
     public enum TouchKeyboardMode
     {
         Numeric,
-        Full
+        Full,
+        IpPort
     }
 
     /// <summary>为工业触摸屏提供大按键数字及文本输入。</summary>
@@ -22,6 +25,11 @@ namespace ContainerMeasurementSystem
         private static readonly Color MutedButtonColor = Color.FromArgb(226, 232, 240);
         private static readonly Color PrimaryColor = Color.FromArgb(86, 98, 197);
         private static readonly Color ErrorColor = Color.FromArgb(220, 38, 38);
+        private const string BackspaceKey = "Backspace";
+        private const string ClearKey = "Clear";
+        private const string ToggleSignKey = "ToggleSign";
+        private const string CancelKey = "Cancel";
+        private const string ConfirmKey = "Confirm";
 
         private readonly TouchKeyboardMode _mode;
         private readonly bool _allowDecimal;
@@ -63,7 +71,9 @@ namespace ContainerMeasurementSystem
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = mode == TouchKeyboardMode.Numeric
                 ? new Size(430, 430)
-                : new Size(860, 430);
+                : mode == TouchKeyboardMode.IpPort
+                    ? new Size(680, 458)
+                    : new Size(860, 430);
             Padding = new Padding(18);
 
             TableLayoutPanel rootLayout = new TableLayoutPanel();
@@ -71,7 +81,9 @@ namespace ContainerMeasurementSystem
             rootLayout.RowCount = 4;
             rootLayout.Dock = DockStyle.Fill;
             rootLayout.BackColor = CanvasColor;
-            rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+            rootLayout.RowStyles.Add(new RowStyle(
+                SizeType.Absolute,
+                mode == TouchKeyboardMode.IpPort ? 68F : 44F));
             rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64F));
             rootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
             rootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
@@ -79,9 +91,12 @@ namespace ContainerMeasurementSystem
             Label headerLabel = new Label();
             headerLabel.AutoEllipsis = true;
             headerLabel.Dock = DockStyle.Fill;
-            headerLabel.Font = new Font("Microsoft YaHei UI", 15F, FontStyle.Bold);
+            headerLabel.Font = new Font(
+                "Microsoft YaHei UI",
+                mode == TouchKeyboardMode.IpPort ? 11F : 15F,
+                FontStyle.Bold);
             headerLabel.ForeColor = TextColor;
-            headerLabel.Text = BuildHeaderText(title, minimum, maximum);
+            headerLabel.Text = BuildHeaderText(title, mode, minimum, maximum);
             headerLabel.TextAlign = ContentAlignment.MiddleLeft;
 
             _display = new TextBox();
@@ -105,10 +120,21 @@ namespace ContainerMeasurementSystem
             rootLayout.Controls.Add(headerLabel, 0, 0);
             rootLayout.Controls.Add(_display, 0, 1);
             rootLayout.Controls.Add(_errorLabel, 0, 2);
-            rootLayout.Controls.Add(
-                mode == TouchKeyboardMode.Numeric ? BuildNumericKeyboard() : BuildFullKeyboard(),
-                0,
-                3);
+            Control keyboard;
+            if (mode == TouchKeyboardMode.Numeric)
+            {
+                keyboard = BuildNumericKeyboard();
+            }
+            else if (mode == TouchKeyboardMode.IpPort)
+            {
+                keyboard = BuildIpPortKeyboard();
+            }
+            else
+            {
+                keyboard = BuildFullKeyboard();
+            }
+
+            rootLayout.Controls.Add(keyboard, 0, 3);
             Controls.Add(rootLayout);
 
             Shown += delegate
@@ -148,14 +174,112 @@ namespace ContainerMeasurementSystem
             }
         }
 
-        /// <summary>将可用数值范围附加到字段标题，便于操作员输入前确认边界。</summary>
-        private static string BuildHeaderText(string title, decimal? minimum, decimal? maximum)
+        /// <summary>严格校验可选 IPv4:Port，并返回去除前导零后的规范地址。</summary>
+        public static bool TryValidateIpPort(string input, out string normalized)
         {
+            normalized = string.Empty;
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                return true;
+            }
+
+            for (int index = 0; index < input.Length; index++)
+            {
+                if (char.IsWhiteSpace(input[index]))
+                {
+                    return false;
+                }
+            }
+
+            string[] addressParts = input.Split(':');
+            if (addressParts.Length != 2)
+            {
+                return false;
+            }
+
+            string[] octetParts = addressParts[0].Split('.');
+            if (octetParts.Length != 4)
+            {
+                return false;
+            }
+
+            int[] octets = new int[4];
+            for (int index = 0; index < octetParts.Length; index++)
+            {
+                string octetText = octetParts[index];
+                if (!ContainsOnlyAsciiDigits(octetText)
+                    || !int.TryParse(octetText, NumberStyles.None, CultureInfo.InvariantCulture, out octets[index])
+                    || octets[index] < 0
+                    || octets[index] > 255)
+                {
+                    return false;
+                }
+            }
+
+            string portText = addressParts[1];
+            int port;
+            if (!ContainsOnlyAsciiDigits(portText)
+                || !int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out port)
+                || port < 1
+                || port > 65535)
+            {
+                return false;
+            }
+
+            string normalizedHost = string.Format(
+                CultureInfo.InvariantCulture,
+                "{0}.{1}.{2}.{3}",
+                octets[0],
+                octets[1],
+                octets[2],
+                octets[3]);
+            IPAddress ipAddress;
+            if (!IPAddress.TryParse(normalizedHost, out ipAddress)
+                || ipAddress.AddressFamily != AddressFamily.InterNetwork)
+            {
+                return false;
+            }
+
+            normalized = ipAddress + ":" + port.ToString(CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        /// <summary>判断文本是否由一个或多个 ASCII 数字组成，拒绝符号和本地化数字。</summary>
+        private static bool ContainsOnlyAsciiDigits(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return false;
+            }
+
+            for (int index = 0; index < text.Length; index++)
+            {
+                if (text[index] < '0' || text[index] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>按键盘模式生成格式说明或本地化数值范围标题。</summary>
+        private static string BuildHeaderText(
+            string title,
+            TouchKeyboardMode mode,
+            decimal? minimum,
+            decimal? maximum)
+        {
+            if (mode == TouchKeyboardMode.IpPort)
+            {
+                return title + Environment.NewLine + LanguageManager.GetText("TouchKeyboard.IpPortHint");
+            }
+
             if (minimum.HasValue && maximum.HasValue)
             {
                 return string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} [{1} ~ {2}]",
+                    LanguageManager.GetText("TouchKeyboard.Range.Between"),
                     title,
                     FormatDecimal(minimum.Value),
                     FormatDecimal(maximum.Value));
@@ -165,7 +289,7 @@ namespace ContainerMeasurementSystem
             {
                 return string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} [≥ {1}]",
+                    LanguageManager.GetText("TouchKeyboard.Range.Minimum"),
                     title,
                     FormatDecimal(minimum.Value));
             }
@@ -174,7 +298,7 @@ namespace ContainerMeasurementSystem
             {
                 return string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} [≤ {1}]",
+                    LanguageManager.GetText("TouchKeyboard.Range.Maximum"),
                     title,
                     FormatDecimal(maximum.Value));
             }
@@ -194,10 +318,10 @@ namespace ContainerMeasurementSystem
             TableLayoutPanel keyboard = CreateKeyboardGrid(4, 4);
             string[,] keyRows =
             {
-                { "7", "8", "9", "⌫" },
-                { "4", "5", "6", "清空" },
-                { "1", "2", "3", "-/+" },
-                { "0", ".", "取消", "确定" }
+                { "7", "8", "9", BackspaceKey },
+                { "4", "5", "6", ClearKey },
+                { "1", "2", "3", ToggleSignKey },
+                { "0", ".", CancelKey, ConfirmKey }
             };
 
             for (int row = 0; row < keyRows.GetLength(0); row++)
@@ -205,17 +329,49 @@ namespace ContainerMeasurementSystem
                 for (int column = 0; column < keyRows.GetLength(1); column++)
                 {
                     string keyText = keyRows[row, column];
-                    Button button = CreateKeyButton(keyText, keyText == "确定", keyText == "取消");
+                    Button button = CreateKeyButton(
+                        GetKeyDisplayText(keyText),
+                        keyText == ConfirmKey,
+                        keyText == CancelKey);
                     if (keyText == ".")
                     {
                         button.Enabled = _allowDecimal;
                     }
-                    else if (keyText == "-/+")
+                    else if (keyText == ToggleSignKey)
                     {
                         button.Enabled = _allowNegative;
                     }
 
                     WireNumericButton(button, keyText);
+                    keyboard.Controls.Add(button, column, row);
+                }
+            }
+
+            return keyboard;
+        }
+
+        /// <summary>构建仅包含 IPv4、端口和编辑操作的四行触控键盘。</summary>
+        private Control BuildIpPortKeyboard()
+        {
+            TableLayoutPanel keyboard = CreateKeyboardGrid(4, 4);
+            string[,] keyRows =
+            {
+                { "7", "8", "9", BackspaceKey },
+                { "4", "5", "6", ClearKey },
+                { "1", "2", "3", ":" },
+                { "0", ".", CancelKey, ConfirmKey }
+            };
+
+            for (int row = 0; row < keyRows.GetLength(0); row++)
+            {
+                for (int column = 0; column < keyRows.GetLength(1); column++)
+                {
+                    string key = keyRows[row, column];
+                    Button button = CreateKeyButton(
+                        GetKeyDisplayText(key),
+                        key == ConfirmKey,
+                        key == CancelKey);
+                    WireIpPortButton(button, key);
                     keyboard.Controls.Add(button, column, row);
                 }
             }
@@ -241,16 +397,16 @@ namespace ContainerMeasurementSystem
             keyboard.Controls.Add(backspaceButton, 9, 2);
 
             AddCharacterRow(keyboard, 3, new[] { ":", ".", "/", "-", "_" });
-            Button clearButton = CreateKeyButton("清空", false, false);
+            Button clearButton = CreateKeyButton(LanguageManager.GetText("TouchKeyboard.Clear"), false, false);
             clearButton.Click += delegate { ClearDisplay(); };
             keyboard.Controls.Add(clearButton, 5, 3);
 
-            Button cancelButton = CreateKeyButton("取消", false, true);
+            Button cancelButton = CreateKeyButton(LanguageManager.GetText("TouchKeyboard.Cancel"), false, true);
             cancelButton.Click += delegate { CancelInput(); };
             keyboard.Controls.Add(cancelButton, 6, 3);
             keyboard.SetColumnSpan(cancelButton, 2);
 
-            Button confirmButton = CreateKeyButton("确定", true, false);
+            Button confirmButton = CreateKeyButton(LanguageManager.GetText("TouchKeyboard.OK"), true, false);
             confirmButton.Click += delegate { ConfirmInput(); };
             keyboard.Controls.Add(confirmButton, 8, 3);
             keyboard.SetColumnSpan(confirmButton, 2);
@@ -330,24 +486,24 @@ namespace ContainerMeasurementSystem
         /// <summary>根据数字键含义连接输入、删除、清空、取消和确认行为。</summary>
         private void WireNumericButton(Button button, string keyText)
         {
-            if (keyText == "⌫")
+            if (keyText == BackspaceKey)
             {
                 button.Click += delegate { Backspace(); };
             }
-            else if (keyText == "清空")
+            else if (keyText == ClearKey)
             {
                 button.Click += delegate { ClearDisplay(); };
             }
-            else if (keyText == "-/+")
+            else if (keyText == ToggleSignKey)
             {
                 button.Click += delegate { ToggleSign(); };
             }
-            else if (keyText == "取消")
+            else if (keyText == CancelKey)
             {
                 button.Click += delegate { CancelInput(); };
                 CancelButton = button;
             }
-            else if (keyText == "确定")
+            else if (keyText == ConfirmKey)
             {
                 button.Click += delegate { ConfirmInput(); };
                 AcceptButton = button;
@@ -356,6 +512,64 @@ namespace ContainerMeasurementSystem
             {
                 button.Click += delegate { AppendNumericText(keyText); };
             }
+        }
+
+        /// <summary>连接 IP:Port 键盘的输入、删除、清空、取消和确认行为。</summary>
+        private void WireIpPortButton(Button button, string key)
+        {
+            if (key == BackspaceKey)
+            {
+                button.Click += delegate { Backspace(); };
+            }
+            else if (key == ClearKey)
+            {
+                button.Click += delegate { ClearDisplay(); };
+            }
+            else if (key == CancelKey)
+            {
+                button.Click += delegate { CancelInput(); };
+                CancelButton = button;
+            }
+            else if (key == ConfirmKey)
+            {
+                button.Click += delegate { ConfirmInput(); };
+                AcceptButton = button;
+            }
+            else
+            {
+                button.Click += delegate { AppendText(key); };
+            }
+        }
+
+        /// <summary>把内部操作键标识转换为当前语言下的按键标题。</summary>
+        private static string GetKeyDisplayText(string key)
+        {
+            if (key == BackspaceKey)
+            {
+                return "⌫";
+            }
+
+            if (key == ClearKey)
+            {
+                return LanguageManager.GetText("TouchKeyboard.Clear");
+            }
+
+            if (key == ToggleSignKey)
+            {
+                return "-/+";
+            }
+
+            if (key == CancelKey)
+            {
+                return LanguageManager.GetText("TouchKeyboard.Cancel");
+            }
+
+            if (key == ConfirmKey)
+            {
+                return LanguageManager.GetText("TouchKeyboard.OK");
+            }
+
+            return key;
         }
 
         /// <summary>插入数字或小数点，并阻止输入多个小数点。</summary>
@@ -465,6 +679,17 @@ namespace ContainerMeasurementSystem
                     return;
                 }
             }
+            else if (_mode == TouchKeyboardMode.IpPort)
+            {
+                string normalized;
+                if (!TryValidateIpPort(_display.Text, out normalized))
+                {
+                    ShowError(LanguageManager.GetText("TouchKeyboard.Error.InvalidIpPort"));
+                    return;
+                }
+
+                _display.Text = normalized;
+            }
 
             ResultText = _display.Text;
             DialogResult = DialogResult.OK;
@@ -478,25 +703,31 @@ namespace ContainerMeasurementSystem
             if (!decimal.TryParse(_display.Text, styles, CultureInfo.CurrentCulture, out value)
                 && !decimal.TryParse(_display.Text, styles, CultureInfo.InvariantCulture, out value))
             {
-                ShowError("请输入有效数字。");
+                ShowError(LanguageManager.GetText("TouchKeyboard.Error.InvalidNumber"));
                 return false;
             }
 
             if (!_allowDecimal && decimal.Truncate(value) != value)
             {
-                ShowError("此字段只允许输入整数。");
+                ShowError(LanguageManager.GetText("TouchKeyboard.Error.IntegerOnly"));
                 return false;
             }
 
             if (_minimum.HasValue && value < _minimum.Value)
             {
-                ShowError("输入值不能小于 " + FormatDecimal(_minimum.Value) + "。");
+                ShowError(string.Format(
+                    CultureInfo.InvariantCulture,
+                    LanguageManager.GetText("TouchKeyboard.Error.BelowMinimum"),
+                    FormatDecimal(_minimum.Value)));
                 return false;
             }
 
             if (_maximum.HasValue && value > _maximum.Value)
             {
-                ShowError("输入值不能大于 " + FormatDecimal(_maximum.Value) + "。");
+                ShowError(string.Format(
+                    CultureInfo.InvariantCulture,
+                    LanguageManager.GetText("TouchKeyboard.Error.AboveMaximum"),
+                    FormatDecimal(_maximum.Value)));
                 return false;
             }
 

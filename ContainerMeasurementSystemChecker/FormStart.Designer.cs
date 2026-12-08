@@ -54,6 +54,7 @@
             this.divider3 = new AntdUI.Divider();
             this.windowBar = new AntdUI.PageHeader();
             this.lblVersion = new AntdUI.Label();
+            this.btn_lang = new AntdUI.Button();
             this.btn_help = new AntdUI.Button();
             this.labelTime1 = new AntdUI.LabelTime();
             this.pictLogo = new System.Windows.Forms.PictureBox();
@@ -365,6 +366,7 @@
             this.windowBar.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.windowBar.CloseSize = 60;
             this.windowBar.Controls.Add(this.lblVersion);
+            this.windowBar.Controls.Add(this.btn_lang);
             this.windowBar.Controls.Add(this.btn_help);
             this.windowBar.Controls.Add(this.labelTime1);
             this.windowBar.Controls.Add(this.pictLogo);
@@ -389,6 +391,20 @@
             this.lblVersion.TabIndex = 57;
             this.lblVersion.Text = "18.17.09.25";
             // 
+            // btn_lang
+            //
+            this.btn_lang.Dock = System.Windows.Forms.DockStyle.Right;
+            this.btn_lang.Font = new System.Drawing.Font("Segoe UI", 13F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btn_lang.Ghost = true;
+            this.btn_lang.Location = new System.Drawing.Point(722, 0);
+            this.btn_lang.Name = "btn_lang";
+            this.btn_lang.Radius = 0;
+            this.btn_lang.Size = new System.Drawing.Size(74, 64);
+            this.btn_lang.TabIndex = 25;
+            this.btn_lang.Text = "EN";
+            this.btn_lang.WaveSize = 0;
+            this.btn_lang.Click += new System.EventHandler(this.btn_lang_Click);
+            //
             // btn_help
             // 
             this.btn_help.Dock = System.Windows.Forms.DockStyle.Right;
@@ -498,6 +514,7 @@
         private AntdUI.Button btnGetVolume;
         private AntdUI.Button btn_help;
         private AntdUI.Label lblVersion;
+        private AntdUI.Button btn_lang;
     }
 }
 
