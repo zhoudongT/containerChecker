@@ -2,6 +2,7 @@
 
 #include "framework.h"
 #include "pch.h"
+#include <cmath>
 #include <pcl/io/ply_io.h>
 #include <queue>
 #include <boost/thread/mutex.hpp>
@@ -61,7 +62,10 @@ struct Setting
 	float cantainrLength, cantainrWidth, cantainrHeight;
 	int alignedAndOrdered;
 	float fixLength, fixWidth;
+	float topMargin;    // 顶面单边切边 (mm)，默认 20.0f
+	float bottomMargin; // 底面单边切边 (mm)，默认 65.0f
 };
+static_assert(sizeof(Setting) == 76, "Setting must be 76 bytes");
 
 struct RearInfo
 {
@@ -80,6 +84,8 @@ static float filterHeightUpper = 30.f, filterHeightDown = 30.f;
 static float cantainrHeight = 300.f, cantainrLength = 595.f, cantainrWidth = 390.f;
 static float fixLength = 0.f, fixWidth = 0.f;
 static int alignedAndOrdered = 0;
+static float topMargin = 20.0f;
+static float bottomMargin = 65.0f;
 
 static bool showBack = true, showSafe = true;
 static bool getcolor = false, getdepth = false, getpm = false;
@@ -248,25 +254,11 @@ bool ConvertToPCLCloud(const float* raw_data, size_t point_count,pcl::PointCloud
 	}
 	return true;
 }
-bool isPointInRotatedRect(const cv::Point2f &point, const cv::RotatedRect &rotatedRect)
-{
-	cv::Point2f vertices[4];
-	rotatedRect.points(vertices);  // 获取旋转矩形的四个顶点
-
-	// 将四个顶点放入一个向量中
-	std::vector<cv::Point2f> contour(vertices, vertices + 4);
-
-	// 使用pointPolygonTest判断点是否在多边形内
-	double isInside = cv::pointPolygonTest(contour, point, false);
-	return isInside >= 0;
-}
-static float scaleX = 1.0f;
-static float scaleY = 1.0f;
 static float scaleXTemp = 1.0f;
 static float scaleYTemp = 1.0f;
 static float point[3];
-static Point2f vertices[4];
 
+#pragma managed(push, off)
 // 在 worker 线程中调用；绘制点分别加锁发布。成功返回 ContainerInfo* 由调用方 callbackpm 后 delete，失败返回 nullptr
 static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, int widthImage, int heightImage, pcl::PointCloud<pcl::PointXYZ>& output_cloud) {
 	if (point_count == 0 || raw_data == nullptr || widthImage <= 0 || heightImage <= 0) return nullptr;
@@ -399,8 +391,21 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 		pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_out_filteredfilter(new pcl::PointCloud<pcl::PointXYZ>);
 		if (hullContour.size() > 0) {
 			minRect = minAreaRect(hullContour);
-			realWidth = minRect.size.width;
-			realHeight = minRect.size.height;
+			// 将点旋转到最小外接矩形局部坐标，并按高度线性插值顶口与底面净尺寸。
+			const float outerW = minRect.size.width;
+			const float outerH = minRect.size.height;
+			const float angleRad = static_cast<float>(minRect.angle * CV_PI / 180.0);
+			const float cosA = std::cos(-angleRad);
+			const float sinA = std::sin(-angleRad);
+			const float zTop = heightTemp - cantainrHeight;
+			const float effTopMargin = std::max(0.0f, topMargin);
+			const float effBottomMargin = std::max(0.0f, bottomMargin);
+			const float topW = std::max(10.0f, outerW - 2.0f * effTopMargin);
+			const float topH = std::max(10.0f, outerH - 2.0f * effTopMargin);
+			const float botW = std::max(10.0f, outerW - 2.0f * effBottomMargin);
+			const float botH = std::max(10.0f, outerH - 2.0f * effBottomMargin);
+			realWidth = outerW;
+			realHeight = outerH;
 			if (getBackZoom) {
 				getBackZoom = false;
 				if (minRect.size.width > minRect.size.height)
@@ -426,22 +431,13 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 				const char* volume_str = buffer;
 				EmitEvent(5000, volume_str);
 			}
-			if (minRect.size.width > minRect.size.height)
-			{
-				scaleX =  checkROILength * scaleXTemp;
-				scaleY =  checkROIWidth * scaleYTemp;
-			}
-			else
-			{
-				scaleX = checkROIWidth* scaleYTemp;
-				scaleY = checkROILength* scaleXTemp;
-			}			
-
-			cv::Size2f newSize(minRect.size.width * scaleX, minRect.size.height * scaleY);
-			cv::RotatedRect newRotatedRect(minRect.center, newSize, minRect.angle);
 			pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_upper_inside(new pcl::PointCloud<pcl::PointXYZ>());
 			for (const auto& point : cloud_filteredupper->points) {
-				if (isPointInRotatedRect(Point2f(point.x, point.y), newRotatedRect)) {
+				const float dx = point.x - minRect.center.x;
+				const float dy = point.y - minRect.center.y;
+				const float u = dx * cosA - dy * sinA;
+				const float v = dx * sinA + dy * cosA;
+				if (std::fabs(u) <= 0.5f * topW && std::fabs(v) <= 0.5f * topH) {
 					cloud_upper_inside->push_back(point);
 				}
 			}
@@ -461,12 +457,21 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 			}
 
 			for (int j = 0; j < cloud_filteredinside->points.size(); ++j) {
-				bool inside = isPointInRotatedRect(Point2f(cloud_filteredinside->points[j].x, cloud_filteredinside->points[j].y), newRotatedRect);
+				const pcl::PointXYZ& pt = cloud_filteredinside->points[j];
+				const float dx = pt.x - minRect.center.x;
+				const float dy = pt.y - minRect.center.y;
+				const float u = dx * cosA - dy * sinA;
+				const float v = dx * sinA + dy * cosA;
+				float t = (cantainrHeight > 1e-3f) ? ((pt.z - zTop) / cantainrHeight) : 0.0f;
+				t = std::max(0.0f, std::min(t, 1.0f));
+				const float halfW = 0.5f * (topW + t * (botW - topW));
+				const float halfH = 0.5f * (topH + t * (botH - topH));
+				const bool inside = std::fabs(u) <= halfW && std::fabs(v) <= halfH;
 				if (inside) {
-					cloud_out_filteredfilter->push_back(cloud_filteredinside->points[j]);
-					if ((heightTemp - cloud_filteredinside->points[j].z) > heightFilter) {
+					cloud_out_filteredfilter->push_back(pt);
+					if ((heightTemp - pt.z) > heightFilter) {
 						heightAddCount++;
-						float heightTT = (heightTemp - cloud_filteredinside->points[j].z);
+						float heightTT = (heightTemp - pt.z);
 						if (heightTT >= cantainrHeight)
 							heightT += cantainrHeight;
 						else
@@ -483,9 +488,16 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 				containerInfo->length = realWidth - fixWidth;
 				containerInfo->width = realHeight - fixLength;
 			}
-			double denom = static_cast<double>(cantainrHeight)
-				* (static_cast<double>(cantainrLength) * checkROILength / leaf_size)
-				* (static_cast<double>(cantainrWidth) * checkROIWidth / leaf_size);
+			// 棱台体积 V = H / 3 * (A_top + A_bottom + sqrt(A_top * A_bottom))。
+			double nomTopL = std::max(10.0, static_cast<double>(cantainrLength) - 2.0 * effTopMargin);
+			double nomTopW = std::max(10.0, static_cast<double>(cantainrWidth) - 2.0 * effTopMargin);
+			double nomBotL = std::max(10.0, static_cast<double>(cantainrLength) - 2.0 * effBottomMargin);
+			double nomBotW = std::max(10.0, static_cast<double>(cantainrWidth) - 2.0 * effBottomMargin);
+			double areaTop = nomTopL * nomTopW;
+			double areaBot = nomBotL * nomBotW;
+			double denom = (static_cast<double>(cantainrHeight) / 3.0)
+				* (areaTop + areaBot + std::sqrt(areaTop * areaBot))
+				/ (static_cast<double>(leaf_size) * static_cast<double>(leaf_size));
 			float vol = 0.0f;
 			if (denom > 1e-6)
 			{
@@ -506,43 +518,48 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 			transformed_cloud_XBTOP->height = 8;
 			transformed_cloud_XBTOP->resize(transformed_cloud_XBTOP->width*transformed_cloud_XBTOP->height);
 
-			newRotatedRect.points(vertices);   //计算矩形的4个顶点
-			transformed_cloud_XBTOP->points[0].x = vertices[0].x;
-			transformed_cloud_XBTOP->points[0].y = vertices[0].y;
-			transformed_cloud_XBTOP->points[0].z = heightTemp;
+			cv::RotatedRect topRect(minRect.center, cv::Size2f(topW, topH), minRect.angle);
+			cv::RotatedRect botRect(minRect.center, cv::Size2f(botW, botH), minRect.angle);
+			cv::Point2f topVerts[4];
+			cv::Point2f botVerts[4];
+			topRect.points(topVerts);
+			botRect.points(botVerts);
+			transformed_cloud_XBTOP->points[0].x = topVerts[0].x;
+			transformed_cloud_XBTOP->points[0].y = topVerts[0].y;
+			transformed_cloud_XBTOP->points[0].z = zTop;
 
-			transformed_cloud_XBTOP->points[1].x = vertices[1].x;
-			transformed_cloud_XBTOP->points[1].y = vertices[1].y;
-			transformed_cloud_XBTOP->points[1].z = heightTemp;
+			transformed_cloud_XBTOP->points[1].x = topVerts[1].x;
+			transformed_cloud_XBTOP->points[1].y = topVerts[1].y;
+			transformed_cloud_XBTOP->points[1].z = zTop;
 
 
-			transformed_cloud_XBTOP->points[2].x = vertices[2].x;
-			transformed_cloud_XBTOP->points[2].y = vertices[2].y;
-			transformed_cloud_XBTOP->points[2].z = heightTemp;
+			transformed_cloud_XBTOP->points[2].x = topVerts[2].x;
+			transformed_cloud_XBTOP->points[2].y = topVerts[2].y;
+			transformed_cloud_XBTOP->points[2].z = zTop;
 
 
-			transformed_cloud_XBTOP->points[3].x = vertices[3].x;
-			transformed_cloud_XBTOP->points[3].y = vertices[3].y;
-			transformed_cloud_XBTOP->points[3].z = heightTemp;
+			transformed_cloud_XBTOP->points[3].x = topVerts[3].x;
+			transformed_cloud_XBTOP->points[3].y = topVerts[3].y;
+			transformed_cloud_XBTOP->points[3].z = zTop;
 				
 
-			transformed_cloud_XBTOP->points[4].x = vertices[0].x;
-			transformed_cloud_XBTOP->points[4].y = vertices[0].y;
-			transformed_cloud_XBTOP->points[4].z = heightTemp - cantainrHeight;
+			transformed_cloud_XBTOP->points[4].x = botVerts[0].x;
+			transformed_cloud_XBTOP->points[4].y = botVerts[0].y;
+			transformed_cloud_XBTOP->points[4].z = heightTemp;
 
-			transformed_cloud_XBTOP->points[5].x = vertices[1].x;
-			transformed_cloud_XBTOP->points[5].y = vertices[1].y;
-			transformed_cloud_XBTOP->points[5].z = heightTemp - cantainrHeight;
-
-
-			transformed_cloud_XBTOP->points[6].x = vertices[2].x;
-			transformed_cloud_XBTOP->points[6].y = vertices[2].y;
-			transformed_cloud_XBTOP->points[6].z = heightTemp - cantainrHeight;
+			transformed_cloud_XBTOP->points[5].x = botVerts[1].x;
+			transformed_cloud_XBTOP->points[5].y = botVerts[1].y;
+			transformed_cloud_XBTOP->points[5].z = heightTemp;
 
 
-			transformed_cloud_XBTOP->points[7].x = vertices[3].x;
-			transformed_cloud_XBTOP->points[7].y = vertices[3].y;
-			transformed_cloud_XBTOP->points[7].z = heightTemp - cantainrHeight;
+			transformed_cloud_XBTOP->points[6].x = botVerts[2].x;
+			transformed_cloud_XBTOP->points[6].y = botVerts[2].y;
+			transformed_cloud_XBTOP->points[6].z = heightTemp;
+
+
+			transformed_cloud_XBTOP->points[7].x = botVerts[3].x;
+			transformed_cloud_XBTOP->points[7].y = botVerts[3].y;
+			transformed_cloud_XBTOP->points[7].z = heightTemp;
 
 			pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_XETOP(new pcl::PointCloud<pcl::PointXYZ>());
 			pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_YETOP(new pcl::PointCloud<pcl::PointXYZ>());
@@ -610,6 +627,7 @@ static ContainerInfo* CalBackPoints(const float* raw_data, size_t point_count, i
 	}
 	return nullptr;
 }
+#pragma managed(pop)
 
 #undef callbackevent
 
@@ -1060,6 +1078,8 @@ SIEANS_STATUS AppInit(void *buf)
 		fixLength = setting->fixLength;
 		fixWidth = setting->fixWidth;
 		alignedAndOrdered = setting->alignedAndOrdered;
+		topMargin = (setting->topMargin >= 0.0f) ? setting->topMargin : 20.0f;
+		bottomMargin = (setting->bottomMargin >= 0.0f) ? setting->bottomMargin : 65.0f;
 	}
 	int ret = AS_SDK_Init();
 	if (ret > 0) {
@@ -1368,6 +1388,8 @@ SIEANS_STATUS  AppWriteProperty(PropertyID prop_id, void * buf, int32_t buflen)
 		alignedAndOrdered = setting->alignedAndOrdered;
 		fixLength = setting->fixLength;
 		fixWidth = setting->fixWidth;
+		topMargin = (setting->topMargin >= 0.0f) ? setting->topMargin : 20.0f;
+		bottomMargin = (setting->bottomMargin >= 0.0f) ? setting->bottomMargin : 65.0f;
 		break;
 	case I_PROPERTY_int_BACK_GROUND_AREA:
 		back = (RearInfo*)buf;
