@@ -28,8 +28,10 @@ namespace ContainerMeasurementSystem
             SetClampedValue(inputROIWidth, RunMain.setting.checkROIWidth);
             SetClampedValue(inputUpper, RunMain.setting.filterHeightUpper);
             SetClampedValue(inputDown, RunMain.setting.filterHeightDown);
-            SetClampedValue(inputTopMargin, RunMain.setting.topMargin);
-            SetClampedValue(inputBottomMargin, RunMain.setting.bottomMargin);
+            SetClampedValue(inputTopMarginLength, RunMain.setting.topMarginLength);
+            SetClampedValue(inputTopMarginWidth, RunMain.setting.topMarginWidth);
+            SetClampedValue(inputBottomMarginLength, RunMain.setting.bottomMarginLength);
+            SetClampedValue(inputBottomMarginWidth, RunMain.setting.bottomMarginWidth);
             switchRdist.Checked = RunMain.setting.alignedAndOrdered == 1;
             WireTouchKeyboards();
             inputRequestUrl.TextChanged += InputRequestUrl_TextChanged;
@@ -73,12 +75,18 @@ namespace ContainerMeasurementSystem
             RunMain.setting.filterHeightDown = ParseFloat(
                 inputDown.Value.ToString(CultureInfo.InvariantCulture),
                 RunMain.setting.filterHeightDown);
-            RunMain.setting.topMargin = ParseFloat(
-                inputTopMargin.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.topMargin);
-            RunMain.setting.bottomMargin = ParseFloat(
-                inputBottomMargin.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.bottomMargin);
+            RunMain.setting.topMarginLength = ParseFloat(
+                inputTopMarginLength.Value.ToString(CultureInfo.InvariantCulture),
+                RunMain.setting.topMarginLength);
+            RunMain.setting.topMarginWidth = ParseFloat(
+                inputTopMarginWidth.Value.ToString(CultureInfo.InvariantCulture),
+                RunMain.setting.topMarginWidth);
+            RunMain.setting.bottomMarginLength = ParseFloat(
+                inputBottomMarginLength.Value.ToString(CultureInfo.InvariantCulture),
+                RunMain.setting.bottomMarginLength);
+            RunMain.setting.bottomMarginWidth = ParseFloat(
+                inputBottomMarginWidth.Value.ToString(CultureInfo.InvariantCulture),
+                RunMain.setting.bottomMarginWidth);
             if (switchRdist.Checked)
             {
                 RunMain.setting.alignedAndOrdered = 1;
@@ -168,8 +176,10 @@ namespace ContainerMeasurementSystem
                 true,
                 inputDown.Minimum,
                 inputDown.Maximum);
-            WireNumericKeyboard(inputTopMargin, "Keyboard.Title.TopMargin", true, 0M, 200M);
-            WireNumericKeyboard(inputBottomMargin, "Keyboard.Title.BottomMargin", true, 0M, 250M);
+            WireNumericKeyboard(inputTopMarginLength, "Keyboard.Title.TopMarginLength", true, 0M, 200M);
+            WireNumericKeyboard(inputTopMarginWidth, "Keyboard.Title.TopMarginWidth", true, 0M, 200M);
+            WireNumericKeyboard(inputBottomMarginLength, "Keyboard.Title.BottomMarginLength", true, 0M, 250M);
+            WireNumericKeyboard(inputBottomMarginWidth, "Keyboard.Title.BottomMarginWidth", true, 0M, 250M);
         }
 
         /// <summary>为普通文本输入连接完整触屏键盘。</summary>

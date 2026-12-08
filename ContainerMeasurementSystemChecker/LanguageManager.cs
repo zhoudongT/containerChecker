@@ -238,9 +238,12 @@ public static class LanguageManager
             { "FormSet.label2.Text", "半径滤波（mm）" },
             { "FormSet.label3.Text", "可用容积（%）" },
             { "FormSet.label5.Text", "上下采样（mm）" },
-            { "FormSet.labelFrustum.Text", "梯形切边（mm）" },
-            { "FormSet.labelTopMargin.Text", "顶边" },
-            { "FormSet.labelBottomMargin.Text", "底边" },
+            { "FormSet.labelTopTrim.Text", "顶面切边（mm）" },
+            { "FormSet.labelTopMarginLength.Text", "长轴" },
+            { "FormSet.labelTopMarginWidth.Text", "短轴" },
+            { "FormSet.labelBottomTrim.Text", "底面切边（mm）" },
+            { "FormSet.labelBottomMarginLength.Text", "长轴" },
+            { "FormSet.labelBottomMarginWidth.Text", "短轴" },
             { "FormSet.label11.Text", "深度图对齐" },
             { "FormSet.ServerPlaceholder", "请输入 IP:端口，例如 192.168.1.100:8080" },
             { "FormSet.ServerHint", "IP:端口，例如 192.168.1.100:8080" },
@@ -273,8 +276,10 @@ public static class LanguageManager
             { "Keyboard.Title.RoiWidth", "可用容积-宽比例" },
             { "Keyboard.Title.UpperBand", "上采样 (mm)" },
             { "Keyboard.Title.LowerBand", "下采样 (mm)" },
-            { "Keyboard.Title.TopMargin", "梯形顶边切边 (mm)" },
-            { "Keyboard.Title.BottomMargin", "梯形底边切边 (mm)" }
+            { "Keyboard.Title.TopMarginLength", "顶面切边-长轴 (mm)" },
+            { "Keyboard.Title.TopMarginWidth", "顶面切边-短轴 (mm)" },
+            { "Keyboard.Title.BottomMarginLength", "底面切边-长轴 (mm)" },
+            { "Keyboard.Title.BottomMarginWidth", "底面切边-短轴 (mm)" }
         };
     }
 
@@ -309,9 +314,12 @@ public static class LanguageManager
             { "FormSet.label2.Text", "Radius Filter (mm)" },
             { "FormSet.label3.Text", "Volume ROI (%)" },
             { "FormSet.label5.Text", "Height Band (mm)" },
-            { "FormSet.labelFrustum.Text", "Frustum Trim (mm)" },
-            { "FormSet.labelTopMargin.Text", "Top" },
-            { "FormSet.labelBottomMargin.Text", "Bottom" },
+            { "FormSet.labelTopTrim.Text", "Top Trim (mm)" },
+            { "FormSet.labelTopMarginLength.Text", "Long" },
+            { "FormSet.labelTopMarginWidth.Text", "Short" },
+            { "FormSet.labelBottomTrim.Text", "Bottom Trim (mm)" },
+            { "FormSet.labelBottomMarginLength.Text", "Long" },
+            { "FormSet.labelBottomMarginWidth.Text", "Short" },
             { "FormSet.label11.Text", "Depth Align" },
             { "FormSet.ServerPlaceholder", "Enter IP:Port, e.g. 192.168.1.100:8080" },
             { "FormSet.ServerHint", "IP:Port, e.g. 192.168.1.100:8080" },
@@ -344,8 +352,10 @@ public static class LanguageManager
             { "Keyboard.Title.RoiWidth", "Volume ROI Width" },
             { "Keyboard.Title.UpperBand", "Upper Height Band (mm)" },
             { "Keyboard.Title.LowerBand", "Lower Height Band (mm)" },
-            { "Keyboard.Title.TopMargin", "Frustum Top Trim (mm)" },
-            { "Keyboard.Title.BottomMargin", "Frustum Bottom Trim (mm)" }
+            { "Keyboard.Title.TopMarginLength", "Top Trim - Long Axis (mm)" },
+            { "Keyboard.Title.TopMarginWidth", "Top Trim - Short Axis (mm)" },
+            { "Keyboard.Title.BottomMarginLength", "Bottom Trim - Long Axis (mm)" },
+            { "Keyboard.Title.BottomMarginWidth", "Bottom Trim - Short Axis (mm)" }
         };
     }
 }
