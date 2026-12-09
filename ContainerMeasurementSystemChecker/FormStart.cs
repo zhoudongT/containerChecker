@@ -12,7 +12,8 @@ using System.Windows.Forms;
 
 namespace ContainerMeasurementSystem
 {
-    public partial class FormStart : AntdUI.Window
+    /// <summary>承载相机画面、测量遥测、ROI 操作、后台上传和设备生命周期的主窗口。</summary>
+    public partial class FormStart : Form
     {
         private enum WarnState
         {
@@ -24,7 +25,7 @@ namespace ContainerMeasurementSystem
         bool dispDepthType = true;
         SieansVolumeSDK sieansVolumeSDK;
 
-        private WarnState _lastWarnState = WarnState.Normal;
+        private WarnState _lastWarnState = WarnState.None;
 
         private const int VolumeWindowSize = 5;
         private const float VolumeEmaAlpha = 0.35f;
@@ -47,13 +48,15 @@ namespace ContainerMeasurementSystem
         private volatile bool _isClosing;
         private Icon _trayIcon;
         private IntPtr _trayIconHandle = IntPtr.Zero;
+        private bool _isDraggingHeader;
+        private Point _headerDragOffset;
+        private string _statusTextKey = "Status.Ready";
 
         /// <summary>加载已保存语言，初始化界面和 SDK，并应用当前语言文本。</summary>
         public FormStart()
         {
             LanguageManager.LoadSavedLanguage();
             InitializeComponent();
-            ApplyLocalization();
             sieansVolumeSDK = new SieansVolumeSDK();
 
             btnCheckSafe.Enabled = !dispDepthType;
@@ -63,22 +66,35 @@ namespace ContainerMeasurementSystem
             sieansVolumeSDK.DataInterpreted += new SieansVolumeSDK.DataInterpretHandler(ThreadDataInterpreted);
             sieansVolumeSDK.StateReceived += new SieansVolumeSDK.StateReceiveHandler(ThreadStateReceived);
 
-            initConfig();
+            InitializeConfig();
+            ApplyLocalization();
+            UpdateViewModeUi();
+            UpdateClock();
         }
 
         /// <summary>刷新主窗口全部静态文本、语言切换按钮和动态警告状态。</summary>
         private void ApplyLocalization()
         {
             bool showsDefaultAlert = alertMessage.Text == "暂无警告"
-                || alertMessage.Text == "No warnings";
+                || alertMessage.Text == "No warnings"
+                || alertMessage.Text == "就绪"
+                || alertMessage.Text == "Ready";
             LanguageManager.ApplyLanguage(this);
             btn_lang.Text = LanguageManager.GetText("Language.Toggle");
             notifyIcon.Text = LanguageManager.GetText("Tray.Tooltip");
             ApplyWarnStateText();
+            UpdateViewModeUi();
+            RefreshStationAndServerInfo();
 
-            if (showsDefaultAlert)
+            if (!string.IsNullOrEmpty(_statusTextKey))
             {
-                alertMessage.Text = LanguageManager.GetText("Status.NoWarnings");
+                alertMessage.Text = LanguageManager.GetText(_statusTextKey);
+            }
+            else if (showsDefaultAlert)
+            {
+                _statusTextKey = "Status.Ready";
+                alertMessage.Text = LanguageManager.GetText("Status.Ready");
+                alertMessage.Status = ModernStatusKind.Info;
             }
         }
 
@@ -102,21 +118,61 @@ namespace ContainerMeasurementSystem
             if (_lastWarnState == WarnState.OverHeight)
             {
                 lblWarn.Text = LanguageManager.GetText("Warning.OverHeight");
-                lblWarn.ForeColor = Color.Red;
+                lblWarn.ForeColor = Color.FromArgb(220, 38, 38);
+                warnCard.FillColor = Color.FromArgb(254, 242, 242);
+                warnCard.BorderColor = Color.FromArgb(254, 202, 202);
             }
             else if (_lastWarnState == WarnState.Normal)
             {
                 lblWarn.Text = LanguageManager.GetText("Warning.Normal");
-                lblWarn.ForeColor = Color.Green;
+                lblWarn.ForeColor = Color.FromArgb(5, 150, 105);
+                warnCard.FillColor = Color.FromArgb(236, 253, 245);
+                warnCard.BorderColor = Color.FromArgb(167, 243, 208);
             }
             else
             {
                 lblWarn.Text = LanguageManager.GetText("Warning.None");
-                lblWarn.ForeColor = Color.Gray;
+                lblWarn.ForeColor = Color.FromArgb(100, 116, 139);
+                warnCard.FillColor = Color.FromArgb(248, 250, 252);
+                warnCard.BorderColor = Color.FromArgb(226, 232, 240);
             }
         }
 
-        private void initConfig()
+        /// <summary>同步 RGB/Depth 分段按钮、画面标题和仅深度模式可用的 ROI 操作。</summary>
+        private void UpdateViewModeUi()
+        {
+            btnRgb.IsActive = dispDepthType;
+            btnDepth.IsActive = !dispDepthType;
+            btnCheckSafe.Enabled = !dispDepthType;
+            btnCheckBack.Enabled = !dispDepthType;
+            btnCal.Enabled = !dispDepthType;
+            btnGetVolume.Enabled = !dispDepthType;
+            lblViewMode.Text = LanguageManager.GetText(
+                dispDepthType ? "FormStart.View.Rgb" : "FormStart.View.Depth");
+            UpdateRoiButtonStates();
+        }
+
+        /// <summary>按当前 ROI 绘制模式突出检测区或背景区按钮。</summary>
+        private void UpdateRoiButtonStates()
+        {
+            btnCheckSafe.IsActive = type == 0;
+            btnCheckBack.IsActive = type == 1;
+        }
+
+        /// <summary>把运行站点和规范化服务器地址刷新到设备信息卡。</summary>
+        private void RefreshStationAndServerInfo()
+        {
+            lblDeviceNo.Text = string.IsNullOrWhiteSpace(RunMain.DeviceNo) ? "—" : RunMain.DeviceNo;
+            string requestUrl = Settings.Default.RequestUrl == null
+                ? string.Empty
+                : Settings.Default.RequestUrl.Trim();
+            lblServerInfo.Text = string.IsNullOrWhiteSpace(requestUrl)
+                ? LanguageManager.GetText("FormStart.Server.Off")
+                : requestUrl;
+        }
+
+        /// <summary>从 INI 读取站点与箱规配置，缺失或损坏时恢复既有默认值。</summary>
+        private void InitializeConfig()
         {
             RunMain.setting = sieansVolumeSDK.setting;
             String filePath = @"./Config/config.ini";
@@ -192,7 +248,9 @@ namespace ContainerMeasurementSystem
 
             if (connected)
             {
-                alertMessage.Icon = AntdUI.TType.Success;
+                alertMessage.Status = ModernStatusKind.Success;
+                _statusTextKey = "Status.CameraConnected";
+                alertMessage.Text = LanguageManager.GetText("Status.CameraConnected");
                 btnStart.Enabled = false;
                 btnStop.Enabled = true;
             }
@@ -249,7 +307,10 @@ namespace ContainerMeasurementSystem
                                     volune.length = 0;
                                     volune.width = 0;
                                     volune.height = 0;
-                                    alertMessage.Icon = AntdUI.TType.Warn;
+                                    alertMessage.Status = ModernStatusKind.Warn;
+                                    _statusTextKey = null;
+                                    alertMessage.Text = objData.ToString();
+                                    volumeBar.Value = 0f;
                                     //messageCode = objData.ToString();
                                     //uploadmeasure(messageCode, "100");
                                     if (objData.ToString().IndexOf("CANTAINER") >= 0)
@@ -265,10 +326,12 @@ namespace ContainerMeasurementSystem
                                 else
                                 {
                                     alertMessage.Text = objData.ToString();
+                                    _statusTextKey = null;
                                     if (objData.ToString().IndexOf("ERROR") >= 0)
                                     {
                                         ResetVolumeStabilizer();
-                                        alertMessage.Icon = AntdUI.TType.Error;
+                                        alertMessage.Status = ModernStatusKind.Error;
+                                        volumeBar.Value = 0f;
                                         if (volune == null)
                                             volune = new ResultVolume();
                                         volune.volume = 0;
@@ -280,7 +343,7 @@ namespace ContainerMeasurementSystem
                                     }
                                     else
                                     {
-                                        alertMessage.Icon = AntdUI.TType.Success;
+                                        alertMessage.Status = ModernStatusKind.Success;
                                     }
                                 }
                             }
@@ -299,10 +362,13 @@ namespace ContainerMeasurementSystem
 
                                     if (Math.Abs(RunMain.CantianerLength - length) >= 8 || Math.Abs(RunMain.CantianerWidth - width) >= 8)
                                     {
-                                        alertMessage.Icon = AntdUI.TType.Error;
+                                        alertMessage.Status = ModernStatusKind.Error;
+                                        _statusTextKey = null;
+                                        alertMessage.Text = "OVER_HEIGHT";
                                         SetWarnState(WarnState.OverHeight);
                                         lblSize.Text = Math.Round(containerInfo.length, 0) + " x " + Math.Round(containerInfo.width, 0);
                                         lblAmount.Text = "0 %";
+                                        volumeBar.Value = 0f;
                                         volune.volume = 0;
                                         ResetVolumeStabilizer();
                                         uploadmeasure("OVER_HEIGHT", "0");
@@ -324,6 +390,16 @@ namespace ContainerMeasurementSystem
                                         lblSize.Text = Math.Round(containerInfo.length, 0) + " x " + Math.Round(containerInfo.width, 0);
                                         float stableVolume = StabilizeVolume(containerInfo.volume);
                                         lblAmount.Text = Math.Round(stableVolume, 1) + " %";
+                                        volumeBar.Value = stableVolume;
+                                        alertMessage.Status = containerInfo.highFlag
+                                            ? ModernStatusKind.Warn
+                                            : ModernStatusKind.Success;
+                                        _statusTextKey = string.IsNullOrEmpty(messageCode)
+                                            ? "Status.MeasureSuccess"
+                                            : null;
+                                        alertMessage.Text = string.IsNullOrEmpty(_statusTextKey)
+                                            ? messageCode
+                                            : LanguageManager.GetText(_statusTextKey);
                                         uploadmeasure(
                                             messageCode,
                                             Math.Round(stableVolume, 1).ToString(CultureInfo.InvariantCulture));
@@ -456,12 +532,8 @@ namespace ContainerMeasurementSystem
             btnStart.Enabled = true;
         }
 
-        private void btn_mode_Click(object sender, EventArgs e)
-        {
-
-        }
-
-        void uploadmeasure(string errorCode, string Volume)
+        /// <summary>把最新测量快照交给后台上传器；未配置服务器时直接返回。</summary>
+        private void uploadmeasure(string errorCode, string Volume)
         {
             if (_uploader == null) return;
 
@@ -480,23 +552,25 @@ namespace ContainerMeasurementSystem
             _uploader.Update(payload);  // O(1) 引用替换，立即返回，不卡 UI
         }
 
-        private void btnSwitch_Click(object sender, EventArgs e)
+        /// <summary>根据分段按钮选择 RGB 或 Depth 画面，并同步深度专用操作状态。</summary>
+        private void ViewMode_Click(object sender, EventArgs e)
         {
-            dispDepthType = !dispDepthType;
-            btnCheckSafe.Enabled = !dispDepthType;
-            btnCheckBack.Enabled = !dispDepthType;
-            btnCal.Enabled = !dispDepthType;
-            btnGetVolume.Enabled = !dispDepthType;
+            dispDepthType = sender == btnRgb;
+            UpdateViewModeUi();
         }
 
+        /// <summary>进入检测区域 ROI 绘制模式。</summary>
         private void btnCheckSafe_Click(object sender, EventArgs e)
         {
             type = 0;
+            UpdateRoiButtonStates();
         }
 
+        /// <summary>进入背景区域 ROI 绘制模式。</summary>
         private void btnCheckBack_Click(object sender, EventArgs e)
         {
             type = 1;
+            UpdateRoiButtonStates();
         }
 
 
@@ -561,10 +635,12 @@ namespace ContainerMeasurementSystem
             finally
             {
                 type = -1;
+                UpdateRoiButtonStates();
                 pictOnline.Invalidate();
             }
         }
 
+        /// <summary>在拖拽期间把当前 ROI 选择框叠加到相机画面。</summary>
         private void pictOnline_Paint(object sender, PaintEventArgs e)
         {
             if (blnDraw)
@@ -582,6 +658,7 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        /// <summary>按鼠标当前位置更新 ROI 矩形并触发画面重绘。</summary>
         private void pictOnline_MouseMove(object sender, MouseEventArgs e)
         {
             if (blnDraw)
@@ -606,6 +683,7 @@ namespace ContainerMeasurementSystem
             sieansVolumeSDK.ResetBG();
         }
 
+        /// <summary>请求 SDK 执行一次容积计算。</summary>
         private void btnGetVolume_Click(object sender, EventArgs e)
         {
             sieansVolumeSDK.Cal(0);
@@ -615,12 +693,16 @@ namespace ContainerMeasurementSystem
         private void btn_setting_Click(object sender, EventArgs e)
         {
             string oldRequestUrl = Settings.Default.RequestUrl;
+            DialogResult result;
             using (FormSet formSet = new FormSet())
             {
-                formSet.ShowDialog();
+                result = formSet.ShowDialog(this);
             }
 
-            ApplyLocalization();
+            if (result != DialogResult.OK)
+            {
+                return;
+            }
 
             sieansVolumeSDK.setting = RunMain.setting;
             sieansVolumeSDK.SaveConfigure();
@@ -631,11 +713,14 @@ namespace ContainerMeasurementSystem
             {
                 ReplaceUploader(newRequestUrl);
             }
+
+            ApplyLocalization();
+            RefreshStationAndServerInfo();
         }
 
+        /// <summary>保留画面单击事件入口，ROI 操作由鼠标拖拽事件处理。</summary>
         private void pictOnline_Click(object sender, EventArgs e)
         {
-
         }
 
         /// <summary>把主窗口隐藏到系统托盘。</summary>
@@ -644,11 +729,62 @@ namespace ContainerMeasurementSystem
             MinimizeToTray();
         }
 
+        /// <summary>关闭按钮触发标准窗体关闭流程，以统一释放 SDK 和托盘资源。</summary>
+        private void btn_close_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+
+        /// <summary>每秒刷新标题栏时间与日期。</summary>
+        private void ClockTimer_Tick(object sender, EventArgs e)
+        {
+            UpdateClock();
+        }
+
+        /// <summary>使用本地时间更新标题栏的 24 小时时钟。</summary>
+        private void UpdateClock()
+        {
+            DateTime now = DateTime.Now;
+            lblClockTime.Text = now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            lblClockDate.Text = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>按下标题栏时记录无边框窗口拖拽起点。</summary>
+        private void Header_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left)
+            {
+                return;
+            }
+
+            _isDraggingHeader = true;
+            _headerDragOffset = new Point(e.X, e.Y);
+        }
+
+        /// <summary>拖动标题栏时移动主窗口。</summary>
+        private void Header_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isDraggingHeader || e.Button != MouseButtons.Left)
+            {
+                return;
+            }
+
+            Point cursor = Control.MousePosition;
+            Location = new Point(cursor.X - _headerDragOffset.X, cursor.Y - _headerDragOffset.Y);
+        }
+
+        /// <summary>松开鼠标时结束标题栏拖拽。</summary>
+        private void Header_MouseUp(object sender, MouseEventArgs e)
+        {
+            _isDraggingHeader = false;
+        }
+
         private BgHttpUploader _uploader;
 
         /// <summary>启动电源保活、运行监测、相机采集和后台上传器。</summary>
         private void FormStart_Load(object sender, EventArgs e)
         {
+            RefreshStationAndServerInfo();
             _powerManager = new PowerManager();
             _powerManager.PowerModeChanged += OnPowerModeChanged;
             _powerManager.PreventSleep();
@@ -857,6 +993,16 @@ namespace ContainerMeasurementSystem
             if (!string.IsNullOrWhiteSpace(baseUrl))
             {
                 _uploader = new BgHttpUploader(baseUrl, timeoutMs: 600, checkPeriodMs: 250);
+            }
+        }
+
+        /// <summary>在无边框主窗口外沿绘制一像素冷灰边框。</summary>
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (Pen pen = new Pen(Color.FromArgb(203, 213, 225), 1f))
+            {
+                e.Graphics.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
             }
         }
 

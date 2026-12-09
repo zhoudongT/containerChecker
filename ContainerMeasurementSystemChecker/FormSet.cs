@@ -1,4 +1,4 @@
-﻿using ContainerMeasurementSystem.Properties;
+using ContainerMeasurementSystem.Properties;
 using SieansCommon;
 using System;
 using System.Drawing;
@@ -7,20 +7,22 @@ using System.Windows.Forms;
 
 namespace ContainerMeasurementSystem
 {
-    public partial class FormSet : AntdUI.Window
+    /// <summary>编辑站点、上报服务、箱规和点云算法参数，并仅在确认保存时提交更改。</summary>
+    public partial class FormSet : Form
     {
-        private const int InputNumberStepperWidth = 28;
         private bool _keyboardOpening;
+        private bool _isDraggingHeader;
+        private Point _headerDragOffset;
 
-        /// <summary>加载当前配置，并将所有数值限制在控件声明的有效范围内。</summary>
+        /// <summary>读取当前有效配置、连接触屏键盘并显示本地化设置界面。</summary>
         public FormSet()
         {
             InitializeComponent();
             inputDeviceNo.Text = RunMain.DeviceNo;
             inputRequestUrl.Text = Settings.Default.RequestUrl;
-            inputLength.Text = RunMain.CantianerLength + "";
-            inputWidth.Text = RunMain.CantianerWidth + "";
-            inputHeight.Text = RunMain.CantianerHeight + "";
+            inputLength.Text = RunMain.CantianerLength.ToString(CultureInfo.InvariantCulture);
+            inputWidth.Text = RunMain.CantianerWidth.ToString(CultureInfo.InvariantCulture);
+            inputHeight.Text = RunMain.CantianerHeight.ToString(CultureInfo.InvariantCulture);
             SetClampedValue(inputHeightFilter, RunMain.setting.heightFilter);
             SetClampedValue(inputVolSize, RunMain.setting.volSize);
             SetClampedValue(inputOutlierRemovalRadiusSearch, RunMain.setting.outlierRemovalRadiusSearch);
@@ -38,74 +40,7 @@ namespace ContainerMeasurementSystem
             ApplyLocalization();
         }
 
-        /// <summary>安全保存界面配置；无效文本保留此前的有效值。</summary>
-        private void FormSet_FormClosed(object sender, FormClosedEventArgs e)
-        {
-            RunMain.DeviceNo = inputDeviceNo.Text;
-            RunMain.CantianerLength = ParseInt(inputLength.Text, RunMain.CantianerLength);
-            RunMain.CantianerWidth = ParseInt(inputWidth.Text, RunMain.CantianerWidth);
-            RunMain.CantianerHeight = ParseInt(inputHeight.Text, RunMain.CantianerHeight);
-            String filePath = @"./Config/config.ini";
-            IniUtility ini = new IniUtility(filePath);
-            ini.WriteValue("DeviceInfo", "DeviceNo", RunMain.DeviceNo+"");
-            ini.WriteValue("DeviceInfo", "CantianerLength", RunMain.CantianerLength + "");
-            ini.WriteValue("DeviceInfo", "CantianerWidth", RunMain.CantianerWidth + "");
-            ini.WriteValue("DeviceInfo", "CantianerHeight", RunMain.CantianerHeight + "");
-
-            RunMain.setting.cantainrLength = RunMain.CantianerLength;
-            RunMain.setting.cantainrWidth = RunMain.CantianerWidth;
-
-            RunMain.setting.cantainrHeight = RunMain.CantianerHeight;
-            RunMain.setting.heightFilter = ParseFloat(
-                inputHeightFilter.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.heightFilter);
-            RunMain.setting.volSize = ParseInt(inputVolSize.Value.ToString(CultureInfo.InvariantCulture), RunMain.setting.volSize);
-            RunMain.setting.outlierRemovalRadiusSearch = ParseFloat(
-                inputOutlierRemovalRadiusSearch.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.outlierRemovalRadiusSearch);
-            RunMain.setting.checkROILength = ParseFloat(
-                inputROILength.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.checkROILength);
-            RunMain.setting.checkROIWidth = ParseFloat(
-                inputROIWidth.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.checkROIWidth);
-            RunMain.setting.filterHeightUpper = ParseFloat(
-                inputUpper.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.filterHeightUpper);
-            RunMain.setting.filterHeightDown = ParseFloat(
-                inputDown.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.filterHeightDown);
-            RunMain.setting.topMarginLength = ParseFloat(
-                inputTopMarginLength.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.topMarginLength);
-            RunMain.setting.topMarginWidth = ParseFloat(
-                inputTopMarginWidth.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.topMarginWidth);
-            RunMain.setting.bottomMarginLength = ParseFloat(
-                inputBottomMarginLength.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.bottomMarginLength);
-            RunMain.setting.bottomMarginWidth = ParseFloat(
-                inputBottomMarginWidth.Value.ToString(CultureInfo.InvariantCulture),
-                RunMain.setting.bottomMarginWidth);
-            if (switchRdist.Checked)
-            {
-                RunMain.setting.alignedAndOrdered = 1;
-            }
-            else
-            {
-                RunMain.setting.alignedAndOrdered = 0;
-            }
-
-            string normalizedRequestUrl;
-            if (TouchKeyboardForm.TryValidateIpPort(inputRequestUrl.Text, out normalizedRequestUrl))
-            {
-                Settings.Default.RequestUrl = normalizedRequestUrl;
-            }
-
-            Settings.Default.Save();
-        }
-
-        /// <summary>刷新设置页全部控件、服务器占位文字和当前格式提示。</summary>
+        /// <summary>刷新设置页全部静态文本、服务器占位文字和校验提示。</summary>
         private void ApplyLocalization()
         {
             LanguageManager.ApplyLanguage(this);
@@ -113,13 +48,13 @@ namespace ContainerMeasurementSystem
             UpdateServerHint();
         }
 
-        /// <summary>物理键盘修改服务器地址时立即刷新格式提示状态。</summary>
+        /// <summary>物理键盘或触屏键盘修改服务器地址时立即刷新校验状态。</summary>
         private void InputRequestUrl_TextChanged(object sender, EventArgs e)
         {
             UpdateServerHint();
         }
 
-        /// <summary>根据服务器地址合法性显示灰色格式提示或红色纠错提示。</summary>
+        /// <summary>根据服务器地址合法性同步提示文字和输入边框颜色。</summary>
         private void UpdateServerHint()
         {
             string normalized;
@@ -127,8 +62,11 @@ namespace ContainerMeasurementSystem
             lblServerHint.Text = LanguageManager.GetText(
                 isValid ? "FormSet.ServerHint" : "FormSet.ServerHintInvalid");
             lblServerHint.ForeColor = isValid
-                ? Color.FromArgb(107, 114, 128)
+                ? Color.FromArgb(100, 116, 139)
                 : Color.FromArgb(220, 38, 38);
+            inputRequestUrl.BorderColor = isValid
+                ? Color.FromArgb(203, 213, 225)
+                : Color.FromArgb(239, 68, 68);
         }
 
         /// <summary>为设置页中的全部文本和数值输入连接触屏键盘。</summary>
@@ -145,7 +83,12 @@ namespace ContainerMeasurementSystem
                 true,
                 inputHeightFilter.Minimum,
                 inputHeightFilter.Maximum);
-            WireNumericKeyboard(inputVolSize, "Keyboard.Title.VoxelSize", false, 1M, 100M);
+            WireNumericKeyboard(
+                inputVolSize,
+                "Keyboard.Title.VoxelSize",
+                false,
+                inputVolSize.Minimum,
+                inputVolSize.Maximum);
             WireNumericKeyboard(
                 inputOutlierRemovalRadiusSearch,
                 "Keyboard.Title.RadiusFilter",
@@ -176,16 +119,36 @@ namespace ContainerMeasurementSystem
                 true,
                 inputDown.Minimum,
                 inputDown.Maximum);
-            WireNumericKeyboard(inputTopMarginLength, "Keyboard.Title.TopMarginLength", true, 0M, 200M);
-            WireNumericKeyboard(inputTopMarginWidth, "Keyboard.Title.TopMarginWidth", true, 0M, 200M);
-            WireNumericKeyboard(inputBottomMarginLength, "Keyboard.Title.BottomMarginLength", true, 0M, 250M);
-            WireNumericKeyboard(inputBottomMarginWidth, "Keyboard.Title.BottomMarginWidth", true, 0M, 250M);
+            WireNumericKeyboard(
+                inputTopMarginLength,
+                "Keyboard.Title.TopMarginLength",
+                true,
+                inputTopMarginLength.Minimum,
+                inputTopMarginLength.Maximum);
+            WireNumericKeyboard(
+                inputTopMarginWidth,
+                "Keyboard.Title.TopMarginWidth",
+                true,
+                inputTopMarginWidth.Minimum,
+                inputTopMarginWidth.Maximum);
+            WireNumericKeyboard(
+                inputBottomMarginLength,
+                "Keyboard.Title.BottomMarginLength",
+                true,
+                inputBottomMarginLength.Minimum,
+                inputBottomMarginLength.Maximum);
+            WireNumericKeyboard(
+                inputBottomMarginWidth,
+                "Keyboard.Title.BottomMarginWidth",
+                true,
+                inputBottomMarginWidth.Minimum,
+                inputBottomMarginWidth.Maximum);
         }
 
         /// <summary>为普通文本输入连接完整触屏键盘。</summary>
-        private void WireFullKeyboard(AntdUI.Input control, string titleKey)
+        private void WireFullKeyboard(ModernTextField control, string titleKey)
         {
-            control.MouseClick += delegate
+            control.ValueAreaClicked += delegate
             {
                 string result;
                 if (ShowTouchKeyboard(
@@ -203,9 +166,9 @@ namespace ContainerMeasurementSystem
         }
 
         /// <summary>为服务器输入连接专用 IPv4:Port 触屏键盘。</summary>
-        private void WireIpPortKeyboard(AntdUI.Input control, string titleKey)
+        private void WireIpPortKeyboard(ModernTextField control, string titleKey)
         {
-            control.MouseClick += delegate
+            control.ValueAreaClicked += delegate
             {
                 string result;
                 if (ShowTouchKeyboard(
@@ -224,13 +187,13 @@ namespace ContainerMeasurementSystem
 
         /// <summary>为存放整数或小数文本的普通输入连接数字触屏键盘。</summary>
         private void WireNumericTextKeyboard(
-            AntdUI.Input control,
+            ModernTextField control,
             string titleKey,
             bool allowDecimal,
             decimal? minimum,
             decimal? maximum)
         {
-            control.MouseClick += delegate
+            control.ValueAreaClicked += delegate
             {
                 string result;
                 if (ShowTouchKeyboard(
@@ -247,21 +210,16 @@ namespace ContainerMeasurementSystem
             };
         }
 
-        /// <summary>为 AntdUI 数值输入的文本区连接键盘，同时保留右侧步进按钮功能。</summary>
+        /// <summary>为现代数值字段连接键盘入口，同时保留字段内部加减按钮。</summary>
         private void WireNumericKeyboard(
-            AntdUI.InputNumber control,
+            ModernNumericField control,
             string titleKey,
             bool allowDecimal,
             decimal? minimum,
             decimal? maximum)
         {
-            control.MouseClick += delegate(object sender, MouseEventArgs e)
+            control.ValueAreaClicked += delegate
             {
-                if (e.X >= control.Width - InputNumberStepperWidth)
-                {
-                    return;
-                }
-
                 string result;
                 if (!ShowTouchKeyboard(
                     LanguageManager.GetText(titleKey),
@@ -278,10 +236,7 @@ namespace ContainerMeasurementSystem
                 decimal value;
                 if (TryParseDecimal(result, out value))
                 {
-                    decimal clampedValue = Math.Min(
-                        control.Maximum ?? decimal.MaxValue,
-                        Math.Max(control.Minimum ?? decimal.MinValue, value));
-                    control.Value = clampedValue;
+                    control.Value = value;
                 }
             };
         }
@@ -321,11 +276,9 @@ namespace ContainerMeasurementSystem
             }
         }
 
-        /// <summary>把配置值夹到数值控件的最小值和最大值之间。</summary>
-        private static void SetClampedValue(AntdUI.InputNumber control, float value)
+        /// <summary>把配置值夹到现代数值控件声明的范围内。</summary>
+        private static void SetClampedValue(ModernNumericField control, float value)
         {
-            decimal minimum = control.Minimum ?? decimal.MinValue;
-            decimal maximum = control.Maximum ?? decimal.MaxValue;
             decimal decimalValue;
             try
             {
@@ -333,10 +286,10 @@ namespace ContainerMeasurementSystem
             }
             catch (OverflowException)
             {
-                decimalValue = minimum;
+                decimalValue = control.Minimum;
             }
 
-            control.Value = Math.Min(maximum, Math.Max(minimum, decimalValue));
+            control.Value = Math.Min(control.Maximum, Math.Max(control.Minimum, decimalValue));
         }
 
         /// <summary>按当前区域和不变区域格式解析整数，失败时返回已有值。</summary>
@@ -352,22 +305,6 @@ namespace ContainerMeasurementSystem
             return fallback;
         }
 
-        /// <summary>按当前区域和不变区域格式解析有限浮点数，失败时返回已有值。</summary>
-        private static float ParseFloat(string text, float fallback)
-        {
-            float value;
-            NumberStyles styles = NumberStyles.Float | NumberStyles.AllowThousands;
-            if ((float.TryParse(text, styles, CultureInfo.CurrentCulture, out value)
-                || float.TryParse(text, styles, CultureInfo.InvariantCulture, out value))
-                && !float.IsNaN(value)
-                && !float.IsInfinity(value))
-            {
-                return value;
-            }
-
-            return fallback;
-        }
-
         /// <summary>按当前区域和不变区域格式解析 decimal，供触屏键盘结果赋值使用。</summary>
         private static bool TryParseDecimal(string text, out decimal value)
         {
@@ -376,9 +313,101 @@ namespace ContainerMeasurementSystem
                 || decimal.TryParse(text, styles, CultureInfo.InvariantCulture, out value);
         }
 
-        /// <summary>处理设置页标题栏返回事件；当前窗口关闭行为由标题栏控件负责。</summary>
-        private void windowBar_BackClick(object sender, EventArgs e)
+        /// <summary>校验服务器地址并把当前全部设置写入运行状态、INI 和用户配置。</summary>
+        private void btnSave_Click(object sender, EventArgs e)
         {
+            string normalizedRequestUrl;
+            if (!TouchKeyboardForm.TryValidateIpPort(inputRequestUrl.Text, out normalizedRequestUrl))
+            {
+                UpdateServerHint();
+                return;
+            }
+
+            SaveConfiguration(normalizedRequestUrl);
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        /// <summary>以一次确认操作提交站点、箱规、算法与服务器配置。</summary>
+        private void SaveConfiguration(string normalizedRequestUrl)
+        {
+            RunMain.DeviceNo = inputDeviceNo.Text;
+            RunMain.CantianerLength = ParseInt(inputLength.Text, RunMain.CantianerLength);
+            RunMain.CantianerWidth = ParseInt(inputWidth.Text, RunMain.CantianerWidth);
+            RunMain.CantianerHeight = ParseInt(inputHeight.Text, RunMain.CantianerHeight);
+
+            const string filePath = @"./Config/config.ini";
+            IniUtility ini = new IniUtility(filePath);
+            ini.WriteValue("DeviceInfo", "DeviceNo", RunMain.DeviceNo);
+            ini.WriteValue("DeviceInfo", "CantianerLength", RunMain.CantianerLength.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("DeviceInfo", "CantianerWidth", RunMain.CantianerWidth.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("DeviceInfo", "CantianerHeight", RunMain.CantianerHeight.ToString(CultureInfo.InvariantCulture));
+
+            RunMain.setting.cantainrLength = RunMain.CantianerLength;
+            RunMain.setting.cantainrWidth = RunMain.CantianerWidth;
+            RunMain.setting.cantainrHeight = RunMain.CantianerHeight;
+            RunMain.setting.heightFilter = (float)inputHeightFilter.Value;
+            RunMain.setting.volSize = decimal.ToInt32(inputVolSize.Value);
+            RunMain.setting.outlierRemovalRadiusSearch = (float)inputOutlierRemovalRadiusSearch.Value;
+            RunMain.setting.checkROILength = (float)inputROILength.Value;
+            RunMain.setting.checkROIWidth = (float)inputROIWidth.Value;
+            RunMain.setting.filterHeightUpper = (float)inputUpper.Value;
+            RunMain.setting.filterHeightDown = (float)inputDown.Value;
+            RunMain.setting.topMarginLength = (float)inputTopMarginLength.Value;
+            RunMain.setting.topMarginWidth = (float)inputTopMarginWidth.Value;
+            RunMain.setting.bottomMarginLength = (float)inputBottomMarginLength.Value;
+            RunMain.setting.bottomMarginWidth = (float)inputBottomMarginWidth.Value;
+            RunMain.setting.alignedAndOrdered = switchRdist.Checked ? 1 : 0;
+
+            Settings.Default.RequestUrl = normalizedRequestUrl;
+            Settings.Default.Save();
+        }
+
+        /// <summary>关闭按钮始终按取消处理，不提交当前编辑值。</summary>
+        private void btnDialogClose_Click(object sender, EventArgs e)
+        {
+            DialogResult = DialogResult.Cancel;
+            Close();
+        }
+
+        /// <summary>按下标题栏时记录无边框窗口拖拽起点。</summary>
+        private void Header_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left)
+            {
+                return;
+            }
+
+            _isDraggingHeader = true;
+            _headerDragOffset = new Point(e.X, e.Y);
+        }
+
+        /// <summary>拖动标题栏时移动设置窗口。</summary>
+        private void Header_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isDraggingHeader || e.Button != MouseButtons.Left)
+            {
+                return;
+            }
+
+            Point cursor = Control.MousePosition;
+            Location = new Point(cursor.X - _headerDragOffset.X, cursor.Y - _headerDragOffset.Y);
+        }
+
+        /// <summary>松开鼠标时结束标题栏拖拽。</summary>
+        private void Header_MouseUp(object sender, MouseEventArgs e)
+        {
+            _isDraggingHeader = false;
+        }
+
+        /// <summary>在无边框窗口外沿绘制一像素冷灰边框。</summary>
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (Pen pen = new Pen(Color.FromArgb(203, 213, 225), 1f))
+            {
+                e.Graphics.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            }
         }
     }
 }

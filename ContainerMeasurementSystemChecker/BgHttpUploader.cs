@@ -3,12 +3,13 @@ using System;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 
 namespace ContainerMeasurementSystem
 {
+    /// <summary>定义后端 measure/saveVolume 接口使用的测量 JSON 契约。</summary>
     public class MeasurementPayload
     {
         public string operationPointCode { get; set; }
@@ -23,6 +24,7 @@ namespace ContainerMeasurementSystem
     public sealed class BgHttpUploader : IDisposable
     {
         private readonly HttpClient http;
+        private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
         private readonly Timer timer;
         private readonly object gate = new object();
         private MeasurementPayload latest;           // 仅保留最后一条
@@ -88,7 +90,7 @@ namespace ContainerMeasurementSystem
                     lastSentUtc = DateTime.UtcNow;
                 }
 
-                string json = JsonSerializer.Serialize(snapshot);
+                string json = serializer.Serialize(snapshot);
                 using (var content = new StringContent(json, Encoding.UTF8, "application/json"))
                 using (HttpResponseMessage response = await http.PostAsync(relativePath, content).ConfigureAwait(false))
                 {

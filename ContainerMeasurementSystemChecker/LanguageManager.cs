@@ -1,9 +1,9 @@
-﻿using Newtonsoft.Json;
-using SieansCommon;
+﻿using SieansCommon;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 /// <summary>管理应用内置双语文本、可选 JSON 覆盖以及语言配置持久化。</summary>
@@ -62,7 +62,7 @@ public static class LanguageManager
         return _languageDict.TryGetValue(key, out value) ? value : key;
     }
 
-    /// <summary>按窗体作用域递归刷新普通控件、AntdUI 控件和折叠项文本。</summary>
+    /// <summary>按窗体作用域递归刷新纯 WinForms 控件和菜单文本。</summary>
     public static void ApplyLanguage(Form form)
     {
         string formName = form.Name;
@@ -85,25 +85,6 @@ public static class LanguageManager
         if (translatedText != null)
         {
             control.Text = translatedText;
-        }
-
-        AntdUI.Table table = control as AntdUI.Table;
-        if (table != null)
-        {
-            string emptyText = GetScopedText(formName, table.Name, "EmptyText");
-            if (emptyText != null)
-            {
-                table.EmptyText = emptyText;
-            }
-        }
-
-        AntdUI.Collapse collapse = control as AntdUI.Collapse;
-        if (collapse != null)
-        {
-            foreach (AntdUI.CollapseItem item in collapse.Items)
-            {
-                ApplyToControl(item, formName);
-            }
         }
 
         foreach (Control child in control.Controls)
@@ -177,8 +158,9 @@ public static class LanguageManager
             try
             {
                 string json = File.ReadAllText(filePath);
-                Dictionary<string, string> overrides =
-                    JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+                    JavaScriptSerializer serializer = new JavaScriptSerializer();
+                    Dictionary<string, string> overrides =
+                        serializer.Deserialize<Dictionary<string, string>>(json);
                 if (overrides != null)
                 {
                     foreach (KeyValuePair<string, string> entry in overrides)
@@ -213,8 +195,21 @@ public static class LanguageManager
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
             { "FormStart.Title", "CMS" },
-            { "FormStart.btnStart.Text", "开启" },
-            { "FormStart.btnStop.Text", "关闭" },
+            { "FormStart.btnStart.Text", "开启采集" },
+            { "FormStart.btnStop.Text", "停止采集" },
+            { "FormStart.btn_setting.Text", "设置" },
+            { "FormStart.lblAppTitle.Text", "容积超高视觉检测" },
+            { "FormStart.btnRgb.Text", "彩色 RGB" },
+            { "FormStart.btnDepth.Text", "深度 Depth" },
+            { "FormStart.lblResultTitle.Text", "实时检测结果" },
+            { "FormStart.lblVolumeTitle.Text", "当前容积" },
+            { "FormStart.lblSizeTitle.Text", "实测尺寸" },
+            { "FormStart.lblLatencyTitle.Text", "处理耗时" },
+            { "FormStart.lblDeviceTitle.Text", "设备信息" },
+            { "FormStart.lblSerialTitle.Text", "相机序列" },
+            { "FormStart.lblSdkTitle.Text", "SDK 版本" },
+            { "FormStart.lblStationTitle.Text", "工作台号" },
+            { "FormStart.lblServerTitle.Text", "上报服务" },
             { "FormStart.divider3.Text", "相机信息" },
             { "FormStart.label1.Text", "相机序列" },
             { "FormStart.label2.Text", "软件版本" },
@@ -225,8 +220,18 @@ public static class LanguageManager
             { "FormStart.btnCal.Text", "平面标定" },
             { "FormStart.btnGetVolume.Text", "触发" },
             { "Status.NoWarnings", "暂无警告" },
-            { "FormSet.Title", "常规设置" },
+            { "Status.Ready", "就绪" },
+            { "Status.CameraConnected", "相机已连接" },
+            { "Status.MeasureSuccess", "测量成功" },
+            { "FormStart.View.Rgb", "实时彩色画面" },
+            { "FormStart.View.Depth", "深度点云画面" },
+            { "FormStart.Server.Off", "未配置" },
+            { "FormSet.Title", "系统设置" },
             { "FormSet.windowBar.Text", "常规设置" },
+            { "FormSet.lblSettingsTitle.Text", "系统设置" },
+            { "FormSet.lblGeneralTitle.Text", "设备与通信" },
+            { "FormSet.lblAlgorithmTitle.Text", "3D 梯形框与点云算法" },
+            { "FormSet.lblFrustumTitle.Text", "3D 梯形切边 (mm)" },
             { "FormSet.collapseItem1.Text", "常规设置" },
             { "FormSet.collapseItem2.Text", "算法设置" },
             { "FormSet.divider2.Text", "参数设置" },
@@ -236,19 +241,27 @@ public static class LanguageManager
             { "FormSet.label6.Text", "过滤高度（mm）" },
             { "FormSet.label4.Text", "体素滤波（mm）" },
             { "FormSet.label2.Text", "半径滤波（mm）" },
-            { "FormSet.label3.Text", "可用容积（%）" },
+            { "FormSet.label3.Text", "可用容积-长 (%)" },
             { "FormSet.label5.Text", "上下采样（mm）" },
             { "FormSet.labelTopTrim.Text", "顶面切边（mm）" },
-            { "FormSet.labelTopMarginLength.Text", "长轴" },
-            { "FormSet.labelTopMarginWidth.Text", "短轴" },
+            { "FormSet.labelTopMarginLength.Text", "顶面长轴" },
+            { "FormSet.labelTopMarginWidth.Text", "顶面短轴" },
             { "FormSet.labelBottomTrim.Text", "底面切边（mm）" },
-            { "FormSet.labelBottomMarginLength.Text", "长轴" },
-            { "FormSet.labelBottomMarginWidth.Text", "短轴" },
+            { "FormSet.labelBottomMarginLength.Text", "底面长轴" },
+            { "FormSet.labelBottomMarginWidth.Text", "底面短轴" },
             { "FormSet.label11.Text", "深度图对齐" },
+            { "FormSet.lblLength.Text", "长 / L" },
+            { "FormSet.lblWidth.Text", "宽 / W" },
+            { "FormSet.lblHeight.Text", "高 / H" },
+            { "FormSet.lblRoiWidth.Text", "可用容积-宽 (%)" },
+            { "FormSet.lblUpper.Text", "上采样 (mm)" },
+            { "FormSet.lblDown.Text", "下采样 (mm)" },
+            { "FormSet.btnCancel.Text", "取消" },
+            { "FormSet.btnSave.Text", "保存并生效" },
             { "FormSet.ServerPlaceholder", "请输入 IP:端口，例如 192.168.1.100:8080" },
             { "FormSet.ServerHint", "IP:端口，例如 192.168.1.100:8080" },
             { "FormSet.ServerHintInvalid", "格式无效，请输入 IP:端口，例如 192.168.1.100:8080" },
-            { "Warning.None", string.Empty },
+            { "Warning.None", "待测" },
             { "Warning.Normal", "正常" },
             { "Warning.OverHeight", "超高" },
             { "Language.Toggle", "EN" },
@@ -294,6 +307,19 @@ public static class LanguageManager
             { "FormStart.Title", "CMS" },
             { "FormStart.btnStart.Text", "Start" },
             { "FormStart.btnStop.Text", "Stop" },
+            { "FormStart.btn_setting.Text", "Settings" },
+            { "FormStart.lblAppTitle.Text", "Volume & Height Vision" },
+            { "FormStart.btnRgb.Text", "RGB Color" },
+            { "FormStart.btnDepth.Text", "Depth View" },
+            { "FormStart.lblResultTitle.Text", "Live Measurement" },
+            { "FormStart.lblVolumeTitle.Text", "Fill Volume" },
+            { "FormStart.lblSizeTitle.Text", "Box Size" },
+            { "FormStart.lblLatencyTitle.Text", "Latency" },
+            { "FormStart.lblDeviceTitle.Text", "Device Info" },
+            { "FormStart.lblSerialTitle.Text", "Serial No." },
+            { "FormStart.lblSdkTitle.Text", "SDK Ver." },
+            { "FormStart.lblStationTitle.Text", "Station" },
+            { "FormStart.lblServerTitle.Text", "Server" },
             { "FormStart.divider3.Text", "Camera Info" },
             { "FormStart.label1.Text", "Serial No." },
             { "FormStart.label2.Text", "Version" },
@@ -304,8 +330,18 @@ public static class LanguageManager
             { "FormStart.btnCal.Text", "Calibrate" },
             { "FormStart.btnGetVolume.Text", "Trigger" },
             { "Status.NoWarnings", "No warnings" },
+            { "Status.Ready", "Ready" },
+            { "Status.CameraConnected", "Camera connected" },
+            { "Status.MeasureSuccess", "MEASURE_SUCCESS" },
+            { "FormStart.View.Rgb", "Live RGB" },
+            { "FormStart.View.Depth", "Depth View" },
+            { "FormStart.Server.Off", "Off" },
             { "FormSet.Title", "Settings" },
             { "FormSet.windowBar.Text", "Settings" },
+            { "FormSet.lblSettingsTitle.Text", "Settings" },
+            { "FormSet.lblGeneralTitle.Text", "General & Server" },
+            { "FormSet.lblAlgorithmTitle.Text", "3D Frustum & Algorithm" },
+            { "FormSet.lblFrustumTitle.Text", "3D Frustum Trim (mm)" },
             { "FormSet.collapseItem1.Text", "General" },
             { "FormSet.collapseItem2.Text", "Algorithm" },
             { "FormSet.divider2.Text", "Parameters" },
@@ -315,19 +351,27 @@ public static class LanguageManager
             { "FormSet.label6.Text", "Height Filter (mm)" },
             { "FormSet.label4.Text", "Voxel Size (mm)" },
             { "FormSet.label2.Text", "Radius Filter (mm)" },
-            { "FormSet.label3.Text", "Volume ROI (%)" },
+            { "FormSet.label3.Text", "Volume ROI - Length (%)" },
             { "FormSet.label5.Text", "Height Band (mm)" },
             { "FormSet.labelTopTrim.Text", "Top Trim (mm)" },
-            { "FormSet.labelTopMarginLength.Text", "Long" },
-            { "FormSet.labelTopMarginWidth.Text", "Short" },
+            { "FormSet.labelTopMarginLength.Text", "Top Long" },
+            { "FormSet.labelTopMarginWidth.Text", "Top Short" },
             { "FormSet.labelBottomTrim.Text", "Bottom Trim (mm)" },
-            { "FormSet.labelBottomMarginLength.Text", "Long" },
-            { "FormSet.labelBottomMarginWidth.Text", "Short" },
+            { "FormSet.labelBottomMarginLength.Text", "Bottom Long" },
+            { "FormSet.labelBottomMarginWidth.Text", "Bottom Short" },
             { "FormSet.label11.Text", "Depth Align" },
+            { "FormSet.lblLength.Text", "Length / L" },
+            { "FormSet.lblWidth.Text", "Width / W" },
+            { "FormSet.lblHeight.Text", "Height / H" },
+            { "FormSet.lblRoiWidth.Text", "Volume ROI - Width (%)" },
+            { "FormSet.lblUpper.Text", "Upper Sample (mm)" },
+            { "FormSet.lblDown.Text", "Lower Sample (mm)" },
+            { "FormSet.btnCancel.Text", "Cancel" },
+            { "FormSet.btnSave.Text", "Save & Apply" },
             { "FormSet.ServerPlaceholder", "Enter IP:Port, e.g. 192.168.1.100:8080" },
             { "FormSet.ServerHint", "IP:Port, e.g. 192.168.1.100:8080" },
             { "FormSet.ServerHintInvalid", "Invalid format. Enter IP:Port, e.g. 192.168.1.100:8080" },
-            { "Warning.None", string.Empty },
+            { "Warning.None", "Standby" },
             { "Warning.Normal", "Normal" },
             { "Warning.OverHeight", "Over Height" },
             { "Language.Toggle", "中文" },

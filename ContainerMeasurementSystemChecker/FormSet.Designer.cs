@@ -1,684 +1,401 @@
-﻿namespace ContainerMeasurementSystem
+namespace ContainerMeasurementSystem
 {
     partial class FormSet
     {
-        /// <summary>
-        /// Required designer variable.
-        /// </summary>
         private System.ComponentModel.IContainer components = null;
 
-        /// <summary>
-        /// Clean up any resources being used.
-        /// </summary>
-        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        /// <summary>释放设置窗口设计器创建的托管组件。</summary>
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
+            if (disposing && components != null)
             {
                 components.Dispose();
             }
+
             base.Dispose(disposing);
         }
 
         #region Windows Form Designer generated code
 
-        /// <summary>
-        /// Required method for Designer support - do not modify
-        /// the contents of this method with the code editor.
-        /// </summary>
+        /// <summary>创建现代分区设置窗口的控件树和事件连接。</summary>
         private void InitializeComponent()
         {
-            this.windowBar = new AntdUI.PageHeader();
-            this.collapse1 = new AntdUI.Collapse();
-            this.collapseItem1 = new AntdUI.CollapseItem();
-            this.inputHeight = new AntdUI.Input();
-            this.inputWidth = new AntdUI.Input();
-            this.inputLength = new AntdUI.Input();
-            this.label1 = new AntdUI.Label();
-            this.inputDeviceNo = new AntdUI.Input();
-            this.label20 = new AntdUI.Label();
-            this.lblServerHint = new AntdUI.Label();
-            this.collapseItem2 = new AntdUI.CollapseItem();
-            this.switchRdist = new AntdUI.Switch();
-            this.label11 = new AntdUI.Label();
-            this.labelBottomMarginWidth = new AntdUI.Label();
-            this.labelBottomMarginLength = new AntdUI.Label();
-            this.inputBottomMarginWidth = new AntdUI.InputNumber();
-            this.inputBottomMarginLength = new AntdUI.InputNumber();
-            this.labelBottomTrim = new AntdUI.Label();
-            this.labelTopMarginWidth = new AntdUI.Label();
-            this.labelTopMarginLength = new AntdUI.Label();
-            this.inputTopMarginWidth = new AntdUI.InputNumber();
-            this.inputTopMarginLength = new AntdUI.InputNumber();
-            this.labelTopTrim = new AntdUI.Label();
-            this.inputDown = new AntdUI.InputNumber();
-            this.inputUpper = new AntdUI.InputNumber();
-            this.label5 = new AntdUI.Label();
-            this.inputROIWidth = new AntdUI.InputNumber();
-            this.label3 = new AntdUI.Label();
-            this.inputROILength = new AntdUI.InputNumber();
-            this.inputOutlierRemovalRadiusSearch = new AntdUI.InputNumber();
-            this.label2 = new AntdUI.Label();
-            this.inputVolSize = new AntdUI.InputNumber();
-            this.label4 = new AntdUI.Label();
-            this.divider2 = new AntdUI.Divider();
-            this.inputHeightFilter = new AntdUI.InputNumber();
-            this.label6 = new AntdUI.Label();
-            this.inputRequestUrl = new AntdUI.Input();
-            this.label7 = new AntdUI.Label();
-            this.collapse1.SuspendLayout();
-            this.collapseItem1.SuspendLayout();
-            this.collapseItem2.SuspendLayout();
+            this.components = new System.ComponentModel.Container();
+            this.windowBar = new System.Windows.Forms.Panel();
+            this.headerBottomBorder = new System.Windows.Forms.Panel();
+            this.btnDialogClose = new ContainerMeasurementSystem.ModernButton();
+            this.lblSettingsTitle = CreateLabel("lblSettingsTitle", "系统设置", 20, 10, 400, 34, true, 13F);
+            this.generalCard = new ContainerMeasurementSystem.RoundedCard();
+            this.lblGeneralTitle = CreateLabel("lblGeneralTitle", "设备与通信", 20, 14, 848, 24, true, 10F);
+            this.label20 = CreateLabel("label20", "工作台", 20, 49, 96, 34, false, 9F);
+            this.inputDeviceNo = CreateTextField("inputDeviceNo", 126, 44, 280, 36);
+            this.label7 = CreateLabel("label7", "服务器", 446, 49, 96, 34, false, 9F);
+            this.inputRequestUrl = CreateTextField("inputRequestUrl", 552, 44, 316, 36);
+            this.lblServerHint = CreateLabel("lblServerHint", "IP:端口，例如 192.168.1.100:8080", 552, 82, 316, 20, false, 8F);
+            this.label1 = CreateLabel("label1", "箱规 mm", 20, 119, 96, 34, false, 9F);
+            this.lblLength = CreateLabel("lblLength", "长 / L", 126, 119, 50, 34, false, 8.5F);
+            this.inputLength = CreateTextField("inputLength", 178, 114, 130, 36);
+            this.lblWidth = CreateLabel("lblWidth", "宽 / W", 324, 119, 50, 34, false, 8.5F);
+            this.inputWidth = CreateTextField("inputWidth", 376, 114, 130, 36);
+            this.lblHeight = CreateLabel("lblHeight", "高 / H", 522, 119, 50, 34, false, 8.5F);
+            this.inputHeight = CreateTextField("inputHeight", 574, 114, 130, 36);
+            this.algorithmCard = new ContainerMeasurementSystem.RoundedCard();
+            this.lblAlgorithmTitle = CreateLabel("lblAlgorithmTitle", "3D 梯形框与点云算法", 20, 14, 848, 24, true, 10F);
+            this.frustumPanel = new ContainerMeasurementSystem.RoundedCard();
+            this.lblFrustumTitle = CreateLabel("lblFrustumTitle", "3D 梯形切边 (mm)", 14, 7, 806, 22, true, 9F);
+            this.labelTopMarginLength = CreateLabel("labelTopMarginLength", "顶面长轴", 16, 33, 140, 34, false, 8.5F);
+            this.inputTopMarginLength = CreateNumericField("inputTopMarginLength", 158, 30, 230, 34, 0M, 200M, 0, 1M);
+            this.labelTopMarginWidth = CreateLabel("labelTopMarginWidth", "顶面短轴", 420, 33, 140, 34, false, 8.5F);
+            this.inputTopMarginWidth = CreateNumericField("inputTopMarginWidth", 562, 30, 230, 34, 0M, 200M, 0, 1M);
+            this.labelBottomMarginLength = CreateLabel("labelBottomMarginLength", "底面长轴", 16, 75, 140, 34, false, 8.5F);
+            this.inputBottomMarginLength = CreateNumericField("inputBottomMarginLength", 158, 72, 230, 34, 0M, 250M, 0, 1M);
+            this.labelBottomMarginWidth = CreateLabel("labelBottomMarginWidth", "底面短轴", 420, 75, 140, 34, false, 8.5F);
+            this.inputBottomMarginWidth = CreateNumericField("inputBottomMarginWidth", 562, 72, 230, 34, 0M, 250M, 0, 1M);
+            this.label6 = CreateLabel("label6", "过滤高度 (mm)", 20, 176, 162, 34, false, 8.5F);
+            this.inputHeightFilter = CreateNumericField("inputHeightFilter", 184, 174, 230, 34, -999M, 999M, 1, 0.1M);
+            this.label4 = CreateLabel("label4", "体素滤波 (mm)", 446, 176, 162, 34, false, 8.5F);
+            this.inputVolSize = CreateNumericField("inputVolSize", 610, 174, 230, 34, 1M, 100M, 0, 1M);
+            this.label2 = CreateLabel("label2", "半径滤波 (mm)", 20, 216, 162, 34, false, 8.5F);
+            this.inputOutlierRemovalRadiusSearch = CreateNumericField("inputOutlierRemovalRadiusSearch", 184, 214, 230, 34, -999M, 999M, 1, 0.1M);
+            this.label11 = CreateLabel("label11", "深度图对齐", 446, 216, 162, 34, false, 8.5F);
+            this.switchRdist = new ContainerMeasurementSystem.ModernToggleSwitch();
+            this.label3 = CreateLabel("label3", "可用容积-长 (%)", 20, 256, 162, 34, false, 8.5F);
+            this.inputROILength = CreateNumericField("inputROILength", 184, 254, 230, 34, 0.1M, 1M, 2, 0.01M);
+            this.lblRoiWidth = CreateLabel("lblRoiWidth", "可用容积-宽 (%)", 446, 256, 162, 34, false, 8.5F);
+            this.inputROIWidth = CreateNumericField("inputROIWidth", 610, 254, 230, 34, 0.1M, 1M, 2, 0.01M);
+            this.lblUpper = CreateLabel("lblUpper", "上采样 (mm)", 20, 296, 162, 34, false, 8.5F);
+            this.inputUpper = CreateNumericField("inputUpper", 184, 294, 230, 34, -999M, 999M, 1, 0.1M);
+            this.lblDown = CreateLabel("lblDown", "下采样 (mm)", 446, 296, 162, 34, false, 8.5F);
+            this.inputDown = CreateNumericField("inputDown", 610, 294, 230, 34, -999M, 999M, 1, 0.1M);
+            this.footerBar = new System.Windows.Forms.Panel();
+            this.footerTopBorder = new System.Windows.Forms.Panel();
+            this.btnCancel = new ContainerMeasurementSystem.ModernButton();
+            this.btnSave = new ContainerMeasurementSystem.ModernButton();
+            this.windowBar.SuspendLayout();
+            this.generalCard.SuspendLayout();
+            this.algorithmCard.SuspendLayout();
+            this.frustumPanel.SuspendLayout();
+            this.footerBar.SuspendLayout();
             this.SuspendLayout();
-            // 
+            //
             // windowBar
-            // 
-            this.windowBar.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.windowBar.CloseSize = 60;
-            this.windowBar.DividerMargin = 3;
-            this.windowBar.DividerShow = true;
-            this.windowBar.Dock = System.Windows.Forms.DockStyle.Top;
-            this.windowBar.Font = new System.Drawing.Font("幼圆", 15F, System.Drawing.FontStyle.Bold);
-            this.windowBar.Location = new System.Drawing.Point(0, 0);
-            this.windowBar.MaximizeBox = false;
-            this.windowBar.MinimizeBox = false;
+            //
+            this.windowBar.BackColor = System.Drawing.Color.White;
+            this.windowBar.Controls.Add(this.headerBottomBorder);
+            this.windowBar.Controls.Add(this.btnDialogClose);
+            this.windowBar.Controls.Add(this.lblSettingsTitle);
+            this.windowBar.Location = new System.Drawing.Point(1, 1);
             this.windowBar.Name = "windowBar";
-            this.windowBar.ShowButton = true;
-            this.windowBar.Size = new System.Drawing.Size(940, 52);
-            this.windowBar.TabIndex = 36;
-            this.windowBar.Text = "常规设置";
-            this.windowBar.BackClick += new System.EventHandler(this.windowBar_BackClick);
-            // 
-            // collapse1
-            // 
-            this.collapse1.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.collapse1.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.collapse1.Items.Add(this.collapseItem1);
-            this.collapse1.Items.Add(this.collapseItem2);
-            this.collapse1.Location = new System.Drawing.Point(0, 52);
-            this.collapse1.Name = "collapse1";
-            this.collapse1.Size = new System.Drawing.Size(940, 714);
-            this.collapse1.TabIndex = 37;
-            this.collapse1.Text = "collapse1";
-            // 
-            // collapseItem1
-            // 
-            this.collapseItem1.Controls.Add(this.inputRequestUrl);
-            this.collapseItem1.Controls.Add(this.lblServerHint);
-            this.collapseItem1.Controls.Add(this.label7);
-            this.collapseItem1.Controls.Add(this.inputHeight);
-            this.collapseItem1.Controls.Add(this.inputWidth);
-            this.collapseItem1.Controls.Add(this.inputLength);
-            this.collapseItem1.Controls.Add(this.label1);
-            this.collapseItem1.Controls.Add(this.inputDeviceNo);
-            this.collapseItem1.Controls.Add(this.label20);
-            this.collapseItem1.Expand = true;
-            this.collapseItem1.Location = new System.Drawing.Point(19, 59);
-            this.collapseItem1.Name = "collapseItem1";
-            this.collapseItem1.Size = new System.Drawing.Size(902, 153);
-            this.collapseItem1.TabIndex = 0;
-            this.collapseItem1.Text = "常规设置";
-            // 
-            // inputHeight
-            // 
-            this.inputHeight.Location = new System.Drawing.Point(473, 85);
-            this.inputHeight.Name = "inputHeight";
-            this.inputHeight.Size = new System.Drawing.Size(181, 46);
-            this.inputHeight.TabIndex = 52;
-            // 
-            // inputWidth
-            // 
-            this.inputWidth.Location = new System.Drawing.Point(286, 85);
-            this.inputWidth.Name = "inputWidth";
-            this.inputWidth.Size = new System.Drawing.Size(181, 46);
-            this.inputWidth.TabIndex = 51;
-            // 
-            // inputLength
-            // 
-            this.inputLength.Location = new System.Drawing.Point(99, 85);
-            this.inputLength.Name = "inputLength";
-            this.inputLength.Size = new System.Drawing.Size(181, 46);
-            this.inputLength.TabIndex = 50;
-            // 
-            // label1
-            // 
-            this.label1.Location = new System.Drawing.Point(3, 97);
-            this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(81, 23);
-            this.label1.TabIndex = 49;
-            this.label1.Text = "箱规mm";
-            this.label1.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-            // 
-            // inputDeviceNo
-            // 
-            this.inputDeviceNo.Location = new System.Drawing.Point(99, 16);
-            this.inputDeviceNo.Name = "inputDeviceNo";
-            this.inputDeviceNo.Size = new System.Drawing.Size(181, 46);
-            this.inputDeviceNo.TabIndex = 48;
-            // 
-            // label20
-            // 
-            this.label20.Location = new System.Drawing.Point(3, 29);
-            this.label20.Name = "label20";
-            this.label20.Size = new System.Drawing.Size(81, 23);
-            this.label20.TabIndex = 47;
-            this.label20.Text = "工作台";
-            this.label20.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-            // 
-            // lblServerHint
+            this.windowBar.Size = new System.Drawing.Size(918, 54);
+            this.windowBar.TabIndex = 0;
+            this.windowBar.MouseDown += new System.Windows.Forms.MouseEventHandler(this.Header_MouseDown);
+            this.windowBar.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Header_MouseMove);
+            this.windowBar.MouseUp += new System.Windows.Forms.MouseEventHandler(this.Header_MouseUp);
             //
-            this.lblServerHint.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblServerHint.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(114)))), ((int)(((byte)(128)))));
-            this.lblServerHint.Location = new System.Drawing.Point(382, 63);
-            this.lblServerHint.Name = "lblServerHint";
-            this.lblServerHint.Size = new System.Drawing.Size(517, 18);
-            this.lblServerHint.TabIndex = 55;
-            this.lblServerHint.Text = "IP:端口，例如 192.168.1.100:8080";
-            this.lblServerHint.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // headerBottomBorder
             //
-            // collapseItem2
-            // 
-            this.collapseItem2.Controls.Add(this.switchRdist);
-            this.collapseItem2.Controls.Add(this.label11);
-            this.collapseItem2.Controls.Add(this.labelBottomMarginWidth);
-            this.collapseItem2.Controls.Add(this.labelBottomMarginLength);
-            this.collapseItem2.Controls.Add(this.inputBottomMarginWidth);
-            this.collapseItem2.Controls.Add(this.inputBottomMarginLength);
-            this.collapseItem2.Controls.Add(this.labelBottomTrim);
-            this.collapseItem2.Controls.Add(this.labelTopMarginWidth);
-            this.collapseItem2.Controls.Add(this.labelTopMarginLength);
-            this.collapseItem2.Controls.Add(this.inputTopMarginWidth);
-            this.collapseItem2.Controls.Add(this.inputTopMarginLength);
-            this.collapseItem2.Controls.Add(this.labelTopTrim);
-            this.collapseItem2.Controls.Add(this.inputDown);
-            this.collapseItem2.Controls.Add(this.inputUpper);
-            this.collapseItem2.Controls.Add(this.label5);
-            this.collapseItem2.Controls.Add(this.inputROIWidth);
-            this.collapseItem2.Controls.Add(this.label3);
-            this.collapseItem2.Controls.Add(this.inputROILength);
-            this.collapseItem2.Controls.Add(this.inputOutlierRemovalRadiusSearch);
-            this.collapseItem2.Controls.Add(this.label2);
-            this.collapseItem2.Controls.Add(this.inputVolSize);
-            this.collapseItem2.Controls.Add(this.label4);
-            this.collapseItem2.Controls.Add(this.divider2);
-            this.collapseItem2.Controls.Add(this.inputHeightFilter);
-            this.collapseItem2.Controls.Add(this.label6);
-            this.collapseItem2.Expand = true;
-            this.collapseItem2.Location = new System.Drawing.Point(19, 284);
-            this.collapseItem2.Name = "collapseItem2";
-            this.collapseItem2.Size = new System.Drawing.Size(902, 462);
-            this.collapseItem2.TabIndex = 1;
-            this.collapseItem2.Text = "算法设置";
-            // 
+            this.headerBottomBorder.BackColor = System.Drawing.Color.FromArgb(226, 232, 240);
+            this.headerBottomBorder.Dock = System.Windows.Forms.DockStyle.Bottom;
+            this.headerBottomBorder.Location = new System.Drawing.Point(0, 53);
+            this.headerBottomBorder.Name = "headerBottomBorder";
+            this.headerBottomBorder.Size = new System.Drawing.Size(918, 1);
+            this.headerBottomBorder.TabIndex = 2;
+            //
+            // btnDialogClose
+            //
+            this.btnDialogClose.BorderColor = System.Drawing.Color.Transparent;
+            this.btnDialogClose.CornerRadius = 8;
+            this.btnDialogClose.DialogResult = System.Windows.Forms.DialogResult.Cancel;
+            this.btnDialogClose.FillColor = System.Drawing.Color.White;
+            this.btnDialogClose.Font = new System.Drawing.Font("Segoe UI", 14F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnDialogClose.HoverColor = System.Drawing.Color.FromArgb(254, 226, 226);
+            this.btnDialogClose.HoverTextColor = System.Drawing.Color.FromArgb(220, 38, 38);
+            this.btnDialogClose.Location = new System.Drawing.Point(862, 9);
+            this.btnDialogClose.Name = "btnDialogClose";
+            this.btnDialogClose.Size = new System.Drawing.Size(40, 36);
+            this.btnDialogClose.TabIndex = 1;
+            this.btnDialogClose.Text = "×";
+            this.btnDialogClose.TextColor = System.Drawing.Color.FromArgb(71, 85, 105);
+            this.btnDialogClose.UseVisualStyleBackColor = false;
+            this.btnDialogClose.Click += new System.EventHandler(this.btnDialogClose_Click);
+            //
+            // generalCard
+            //
+            this.generalCard.BorderColor = System.Drawing.Color.FromArgb(226, 232, 240);
+            this.generalCard.Controls.Add(this.lblGeneralTitle);
+            this.generalCard.Controls.Add(this.label20);
+            this.generalCard.Controls.Add(this.inputDeviceNo);
+            this.generalCard.Controls.Add(this.label7);
+            this.generalCard.Controls.Add(this.inputRequestUrl);
+            this.generalCard.Controls.Add(this.lblServerHint);
+            this.generalCard.Controls.Add(this.label1);
+            this.generalCard.Controls.Add(this.lblLength);
+            this.generalCard.Controls.Add(this.inputLength);
+            this.generalCard.Controls.Add(this.lblWidth);
+            this.generalCard.Controls.Add(this.inputWidth);
+            this.generalCard.Controls.Add(this.lblHeight);
+            this.generalCard.Controls.Add(this.inputHeight);
+            this.generalCard.CornerRadius = 12;
+            this.generalCard.FillColor = System.Drawing.Color.White;
+            this.generalCard.Location = new System.Drawing.Point(16, 70);
+            this.generalCard.Name = "generalCard";
+            this.generalCard.Size = new System.Drawing.Size(888, 184);
+            this.generalCard.TabIndex = 1;
+            //
+            // algorithmCard
+            //
+            this.algorithmCard.BorderColor = System.Drawing.Color.FromArgb(226, 232, 240);
+            this.algorithmCard.Controls.Add(this.lblAlgorithmTitle);
+            this.algorithmCard.Controls.Add(this.frustumPanel);
+            this.algorithmCard.Controls.Add(this.label6);
+            this.algorithmCard.Controls.Add(this.inputHeightFilter);
+            this.algorithmCard.Controls.Add(this.label4);
+            this.algorithmCard.Controls.Add(this.inputVolSize);
+            this.algorithmCard.Controls.Add(this.label2);
+            this.algorithmCard.Controls.Add(this.inputOutlierRemovalRadiusSearch);
+            this.algorithmCard.Controls.Add(this.label11);
+            this.algorithmCard.Controls.Add(this.switchRdist);
+            this.algorithmCard.Controls.Add(this.label3);
+            this.algorithmCard.Controls.Add(this.inputROILength);
+            this.algorithmCard.Controls.Add(this.lblRoiWidth);
+            this.algorithmCard.Controls.Add(this.inputROIWidth);
+            this.algorithmCard.Controls.Add(this.lblUpper);
+            this.algorithmCard.Controls.Add(this.inputUpper);
+            this.algorithmCard.Controls.Add(this.lblDown);
+            this.algorithmCard.Controls.Add(this.inputDown);
+            this.algorithmCard.CornerRadius = 12;
+            this.algorithmCard.FillColor = System.Drawing.Color.White;
+            this.algorithmCard.Location = new System.Drawing.Point(16, 270);
+            this.algorithmCard.Name = "algorithmCard";
+            this.algorithmCard.Size = new System.Drawing.Size(888, 341);
+            this.algorithmCard.TabIndex = 2;
+            //
+            // frustumPanel
+            //
+            this.frustumPanel.BorderColor = System.Drawing.Color.FromArgb(226, 232, 240);
+            this.frustumPanel.Controls.Add(this.lblFrustumTitle);
+            this.frustumPanel.Controls.Add(this.labelTopMarginLength);
+            this.frustumPanel.Controls.Add(this.inputTopMarginLength);
+            this.frustumPanel.Controls.Add(this.labelTopMarginWidth);
+            this.frustumPanel.Controls.Add(this.inputTopMarginWidth);
+            this.frustumPanel.Controls.Add(this.labelBottomMarginLength);
+            this.frustumPanel.Controls.Add(this.inputBottomMarginLength);
+            this.frustumPanel.Controls.Add(this.labelBottomMarginWidth);
+            this.frustumPanel.Controls.Add(this.inputBottomMarginWidth);
+            this.frustumPanel.CornerRadius = 8;
+            this.frustumPanel.FillColor = System.Drawing.Color.FromArgb(248, 250, 252);
+            this.frustumPanel.Location = new System.Drawing.Point(20, 44);
+            this.frustumPanel.Name = "frustumPanel";
+            this.frustumPanel.Size = new System.Drawing.Size(848, 118);
+            this.frustumPanel.TabIndex = 1;
+            //
             // switchRdist
-            // 
-            this.switchRdist.Location = new System.Drawing.Point(181, 331);
+            //
+            this.switchRdist.Location = new System.Drawing.Point(610, 220);
             this.switchRdist.Name = "switchRdist";
-            this.switchRdist.Size = new System.Drawing.Size(99, 42);
-            this.switchRdist.TabIndex = 130;
-            this.switchRdist.Text = "switch3";
-            // 
-            // label11
-            // 
-            this.label11.Font = new System.Drawing.Font("幼圆", 14.25F);
-            this.label11.Location = new System.Drawing.Point(1, 341);
-            this.label11.Name = "label11";
-            this.label11.Size = new System.Drawing.Size(175, 23);
-            this.label11.TabIndex = 129;
-            this.label11.Text = "深度图对齐";
-            this.label11.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
-            // 
-            // labelBottomMarginWidth
+            this.switchRdist.Size = new System.Drawing.Size(48, 26);
+            this.switchRdist.TabIndex = 10;
             //
-            this.labelBottomMarginWidth.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
-            this.labelBottomMarginWidth.Location = new System.Drawing.Point(340, 267);
-            this.labelBottomMarginWidth.Name = "labelBottomMarginWidth";
-            this.labelBottomMarginWidth.Size = new System.Drawing.Size(140, 18);
-            this.labelBottomMarginWidth.TabIndex = 126;
-            this.labelBottomMarginWidth.Text = "短轴";
-            this.labelBottomMarginWidth.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
+            // footerBar
             //
-            // labelBottomMarginLength
+            this.footerBar.BackColor = System.Drawing.Color.White;
+            this.footerBar.Controls.Add(this.footerTopBorder);
+            this.footerBar.Controls.Add(this.btnCancel);
+            this.footerBar.Controls.Add(this.btnSave);
+            this.footerBar.Location = new System.Drawing.Point(1, 627);
+            this.footerBar.Name = "footerBar";
+            this.footerBar.Size = new System.Drawing.Size(918, 62);
+            this.footerBar.TabIndex = 3;
             //
-            this.labelBottomMarginLength.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
-            this.labelBottomMarginLength.Location = new System.Drawing.Point(181, 267);
-            this.labelBottomMarginLength.Name = "labelBottomMarginLength";
-            this.labelBottomMarginLength.Size = new System.Drawing.Size(140, 18);
-            this.labelBottomMarginLength.TabIndex = 125;
-            this.labelBottomMarginLength.Text = "长轴";
-            this.labelBottomMarginLength.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
+            // footerTopBorder
             //
-            // inputBottomMarginWidth
+            this.footerTopBorder.BackColor = System.Drawing.Color.FromArgb(226, 232, 240);
+            this.footerTopBorder.Dock = System.Windows.Forms.DockStyle.Top;
+            this.footerTopBorder.Location = new System.Drawing.Point(0, 0);
+            this.footerTopBorder.Name = "footerTopBorder";
+            this.footerTopBorder.Size = new System.Drawing.Size(918, 1);
+            this.footerTopBorder.TabIndex = 2;
             //
-            this.inputBottomMarginWidth.DecimalPlaces = 0;
-            this.inputBottomMarginWidth.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputBottomMarginWidth.Location = new System.Drawing.Point(340, 286);
-            this.inputBottomMarginWidth.Maximum = new decimal(new int[] {
-            250,
-            0,
-            0,
-            0});
-            this.inputBottomMarginWidth.Minimum = new decimal(new int[] {
-            0,
-            0,
-            0,
-            0});
-            this.inputBottomMarginWidth.Name = "inputBottomMarginWidth";
-            this.inputBottomMarginWidth.Size = new System.Drawing.Size(140, 34);
-            this.inputBottomMarginWidth.TabIndex = 128;
-            this.inputBottomMarginWidth.Text = "55";
-            this.inputBottomMarginWidth.Value = new decimal(new int[] {
-            55,
-            0,
-            0,
-            0});
+            // btnCancel
             //
-            // inputBottomMarginLength
+            this.btnCancel.BorderColor = System.Drawing.Color.FromArgb(203, 213, 225);
+            this.btnCancel.CornerRadius = 8;
+            this.btnCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
+            this.btnCancel.FillColor = System.Drawing.Color.White;
+            this.btnCancel.HoverColor = System.Drawing.Color.FromArgb(248, 250, 252);
+            this.btnCancel.HoverTextColor = System.Drawing.Color.FromArgb(15, 23, 42);
+            this.btnCancel.Location = new System.Drawing.Point(674, 12);
+            this.btnCancel.Name = "btnCancel";
+            this.btnCancel.Size = new System.Drawing.Size(96, 38);
+            this.btnCancel.TabIndex = 0;
+            this.btnCancel.Text = "取消";
+            this.btnCancel.TextColor = System.Drawing.Color.FromArgb(51, 65, 85);
+            this.btnCancel.UseVisualStyleBackColor = false;
             //
-            this.inputBottomMarginLength.DecimalPlaces = 0;
-            this.inputBottomMarginLength.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputBottomMarginLength.Location = new System.Drawing.Point(181, 286);
-            this.inputBottomMarginLength.Maximum = new decimal(new int[] {
-            250,
-            0,
-            0,
-            0});
-            this.inputBottomMarginLength.Minimum = new decimal(new int[] {
-            0,
-            0,
-            0,
-            0});
-            this.inputBottomMarginLength.Name = "inputBottomMarginLength";
-            this.inputBottomMarginLength.Size = new System.Drawing.Size(140, 34);
-            this.inputBottomMarginLength.TabIndex = 127;
-            this.inputBottomMarginLength.Text = "75";
-            this.inputBottomMarginLength.Value = new decimal(new int[] {
-            75,
-            0,
-            0,
-            0});
+            // btnSave
             //
-            // labelBottomTrim
+            this.btnSave.BorderColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnSave.CornerRadius = 8;
+            this.btnSave.FillColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnSave.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.btnSave.HoverColor = System.Drawing.Color.FromArgb(29, 78, 216);
+            this.btnSave.HoverTextColor = System.Drawing.Color.White;
+            this.btnSave.Location = new System.Drawing.Point(782, 12);
+            this.btnSave.Name = "btnSave";
+            this.btnSave.Size = new System.Drawing.Size(122, 38);
+            this.btnSave.TabIndex = 1;
+            this.btnSave.Text = "保存并生效";
+            this.btnSave.TextColor = System.Drawing.Color.White;
+            this.btnSave.UseVisualStyleBackColor = false;
+            this.btnSave.Click += new System.EventHandler(this.btnSave_Click);
             //
-            this.labelBottomTrim.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.labelBottomTrim.Location = new System.Drawing.Point(1, 286);
-            this.labelBottomTrim.Name = "labelBottomTrim";
-            this.labelBottomTrim.Size = new System.Drawing.Size(175, 34);
-            this.labelBottomTrim.TabIndex = 124;
-            this.labelBottomTrim.Text = "底面切边（mm）";
-            //
-            // labelTopMarginWidth
-            //
-            this.labelTopMarginWidth.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
-            this.labelTopMarginWidth.Location = new System.Drawing.Point(340, 211);
-            this.labelTopMarginWidth.Name = "labelTopMarginWidth";
-            this.labelTopMarginWidth.Size = new System.Drawing.Size(140, 18);
-            this.labelTopMarginWidth.TabIndex = 121;
-            this.labelTopMarginWidth.Text = "短轴";
-            this.labelTopMarginWidth.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
-            //
-            // labelTopMarginLength
-            //
-            this.labelTopMarginLength.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
-            this.labelTopMarginLength.Location = new System.Drawing.Point(181, 211);
-            this.labelTopMarginLength.Name = "labelTopMarginLength";
-            this.labelTopMarginLength.Size = new System.Drawing.Size(140, 18);
-            this.labelTopMarginLength.TabIndex = 120;
-            this.labelTopMarginLength.Text = "长轴";
-            this.labelTopMarginLength.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
-            //
-            // inputTopMarginWidth
-            //
-            this.inputTopMarginWidth.DecimalPlaces = 0;
-            this.inputTopMarginWidth.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputTopMarginWidth.Location = new System.Drawing.Point(340, 230);
-            this.inputTopMarginWidth.Maximum = new decimal(new int[] {
-            200,
-            0,
-            0,
-            0});
-            this.inputTopMarginWidth.Minimum = new decimal(new int[] {
-            0,
-            0,
-            0,
-            0});
-            this.inputTopMarginWidth.Name = "inputTopMarginWidth";
-            this.inputTopMarginWidth.Size = new System.Drawing.Size(140, 34);
-            this.inputTopMarginWidth.TabIndex = 123;
-            this.inputTopMarginWidth.Text = "20";
-            this.inputTopMarginWidth.Value = new decimal(new int[] {
-            20,
-            0,
-            0,
-            0});
-            //
-            // inputTopMarginLength
-            //
-            this.inputTopMarginLength.DecimalPlaces = 0;
-            this.inputTopMarginLength.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputTopMarginLength.Location = new System.Drawing.Point(181, 230);
-            this.inputTopMarginLength.Maximum = new decimal(new int[] {
-            200,
-            0,
-            0,
-            0});
-            this.inputTopMarginLength.Minimum = new decimal(new int[] {
-            0,
-            0,
-            0,
-            0});
-            this.inputTopMarginLength.Name = "inputTopMarginLength";
-            this.inputTopMarginLength.Size = new System.Drawing.Size(140, 34);
-            this.inputTopMarginLength.TabIndex = 122;
-            this.inputTopMarginLength.Text = "40";
-            this.inputTopMarginLength.Value = new decimal(new int[] {
-            40,
-            0,
-            0,
-            0});
-            //
-            // labelTopTrim
-            //
-            this.labelTopTrim.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.labelTopTrim.Location = new System.Drawing.Point(1, 230);
-            this.labelTopTrim.Name = "labelTopTrim";
-            this.labelTopTrim.Size = new System.Drawing.Size(175, 34);
-            this.labelTopTrim.TabIndex = 119;
-            this.labelTopTrim.Text = "顶面切边（mm）";
-            //
-            // inputDown
-            // 
-            this.inputDown.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputDown.Location = new System.Drawing.Point(340, 174);
-            this.inputDown.Maximum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            0});
-            this.inputDown.Minimum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            -2147483648});
-            this.inputDown.Name = "inputDown";
-            this.inputDown.Size = new System.Drawing.Size(140, 34);
-            this.inputDown.TabIndex = 116;
-            this.inputDown.Text = "0";
-            // 
-            // inputUpper
-            // 
-            this.inputUpper.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputUpper.Location = new System.Drawing.Point(181, 174);
-            this.inputUpper.Maximum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            0});
-            this.inputUpper.Minimum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            -2147483648});
-            this.inputUpper.Name = "inputUpper";
-            this.inputUpper.Size = new System.Drawing.Size(140, 34);
-            this.inputUpper.TabIndex = 115;
-            this.inputUpper.Text = "0";
-            // 
-            // label5
-            // 
-            this.label5.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label5.Location = new System.Drawing.Point(1, 174);
-            this.label5.Name = "label5";
-            this.label5.Size = new System.Drawing.Size(175, 34);
-            this.label5.TabIndex = 114;
-            this.label5.Text = "上下采样（mm）";
-            // 
-            // inputROIWidth
-            // 
-            this.inputROIWidth.DecimalPlaces = 2;
-            this.inputROIWidth.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputROIWidth.Increment = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            this.inputROIWidth.Location = new System.Drawing.Point(340, 138);
-            this.inputROIWidth.Maximum = new decimal(new int[] {
-            1,
-            0,
-            0,
-            0});
-            this.inputROIWidth.Minimum = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            this.inputROIWidth.Name = "inputROIWidth";
-            this.inputROIWidth.Size = new System.Drawing.Size(140, 34);
-            this.inputROIWidth.TabIndex = 113;
-            this.inputROIWidth.Text = "0.10";
-            this.inputROIWidth.Value = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            // 
-            // label3
-            // 
-            this.label3.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label3.Location = new System.Drawing.Point(0, 138);
-            this.label3.Name = "label3";
-            this.label3.Size = new System.Drawing.Size(175, 34);
-            this.label3.TabIndex = 112;
-            this.label3.Text = "可用容积（%）";
-            // 
-            // inputROILength
-            // 
-            this.inputROILength.DecimalPlaces = 2;
-            this.inputROILength.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputROILength.Increment = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            this.inputROILength.Location = new System.Drawing.Point(181, 138);
-            this.inputROILength.Maximum = new decimal(new int[] {
-            1,
-            0,
-            0,
-            0});
-            this.inputROILength.Minimum = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            this.inputROILength.Name = "inputROILength";
-            this.inputROILength.Size = new System.Drawing.Size(140, 34);
-            this.inputROILength.TabIndex = 111;
-            this.inputROILength.Text = "0.10";
-            this.inputROILength.Value = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            // 
-            // inputOutlierRemovalRadiusSearch
-            // 
-            this.inputOutlierRemovalRadiusSearch.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputOutlierRemovalRadiusSearch.Location = new System.Drawing.Point(181, 102);
-            this.inputOutlierRemovalRadiusSearch.Maximum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            0});
-            this.inputOutlierRemovalRadiusSearch.Minimum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            -2147483648});
-            this.inputOutlierRemovalRadiusSearch.Name = "inputOutlierRemovalRadiusSearch";
-            this.inputOutlierRemovalRadiusSearch.Size = new System.Drawing.Size(140, 34);
-            this.inputOutlierRemovalRadiusSearch.TabIndex = 110;
-            this.inputOutlierRemovalRadiusSearch.Text = "0";
-            // 
-            // label2
-            // 
-            this.label2.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label2.Location = new System.Drawing.Point(0, 102);
-            this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(175, 34);
-            this.label2.TabIndex = 109;
-            this.label2.Text = "半径滤波（mm）";
-            // 
-            // inputVolSize
-            // 
-            this.inputVolSize.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputVolSize.Location = new System.Drawing.Point(181, 66);
-            this.inputVolSize.Maximum = new decimal(new int[] {
-            100,
-            0,
-            0,
-            0});
-            this.inputVolSize.Minimum = new decimal(new int[] {
-            1,
-            0,
-            0,
-            0});
-            this.inputVolSize.Name = "inputVolSize";
-            this.inputVolSize.Size = new System.Drawing.Size(140, 34);
-            this.inputVolSize.TabIndex = 108;
-            this.inputVolSize.Text = "0";
-            // 
-            // label4
-            // 
-            this.label4.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label4.Location = new System.Drawing.Point(0, 66);
-            this.label4.Name = "label4";
-            this.label4.Size = new System.Drawing.Size(175, 34);
-            this.label4.TabIndex = 107;
-            this.label4.Text = "体素滤波（mm）";
-            // 
-            // divider2
-            // 
-            this.divider2.BadgeAlign = AntdUI.TAlignFrom.TL;
-            this.divider2.BadgeBack = System.Drawing.SystemColors.ActiveCaptionText;
-            this.divider2.BadgeMode = true;
-            this.divider2.BadgeOffsetX = 5;
-            this.divider2.BadgeOffsetY = 0;
-            this.divider2.BadgeSize = 1F;
-            this.divider2.BadgeSvg = "";
-            this.divider2.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Bold);
-            this.divider2.Location = new System.Drawing.Point(3, 3);
-            this.divider2.Name = "divider2";
-            this.divider2.Orientation = AntdUI.TOrientation.Left;
-            this.divider2.Size = new System.Drawing.Size(318, 26);
-            this.divider2.TabIndex = 106;
-            this.divider2.Text = "参数设置";
-            this.divider2.TextPadding = 1.2F;
-            this.divider2.Thickness = 4F;
-            // 
-            // inputHeightFilter
-            // 
-            this.inputHeightFilter.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.inputHeightFilter.Location = new System.Drawing.Point(181, 30);
-            this.inputHeightFilter.Maximum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            0});
-            this.inputHeightFilter.Minimum = new decimal(new int[] {
-            999,
-            0,
-            0,
-            -2147483648});
-            this.inputHeightFilter.Name = "inputHeightFilter";
-            this.inputHeightFilter.Size = new System.Drawing.Size(140, 34);
-            this.inputHeightFilter.TabIndex = 105;
-            this.inputHeightFilter.Text = "0";
-            // 
-            // label6
-            // 
-            this.label6.Font = new System.Drawing.Font("幼圆", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.label6.Location = new System.Drawing.Point(0, 30);
-            this.label6.Name = "label6";
-            this.label6.Size = new System.Drawing.Size(175, 34);
-            this.label6.TabIndex = 104;
-            this.label6.Text = "过滤高度（mm）";
-            // 
-            // inputRequestUrl
-            // 
-            this.inputRequestUrl.Location = new System.Drawing.Point(382, 16);
-            this.inputRequestUrl.Name = "inputRequestUrl";
-            this.inputRequestUrl.Size = new System.Drawing.Size(517, 46);
-            this.inputRequestUrl.TabIndex = 54;
-            // 
-            // label7
-            // 
-            this.label7.Location = new System.Drawing.Point(286, 29);
-            this.label7.Name = "label7";
-            this.label7.Size = new System.Drawing.Size(80, 23);
-            this.label7.TabIndex = 53;
-            this.label7.Text = "服务器";
-            this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-            // 
             // FormSet
-            // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.BackColor = System.Drawing.Color.White;
-            this.ClientSize = new System.Drawing.Size(940, 766);
-            this.Controls.Add(this.collapse1);
+            //
+            this.AcceptButton = this.btnSave;
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+            this.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
+            this.CancelButton = this.btnCancel;
+            this.ClientSize = new System.Drawing.Size(920, 690);
+            this.Controls.Add(this.footerBar);
+            this.Controls.Add(this.algorithmCard);
+            this.Controls.Add(this.generalCard);
             this.Controls.Add(this.windowBar);
+            this.DoubleBuffered = true;
+            this.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+            this.MaximizeBox = false;
+            this.MinimizeBox = false;
             this.Name = "FormSet";
-            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "FormSet";
-            this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.FormSet_FormClosed);
-            this.collapse1.ResumeLayout(false);
-            this.collapseItem1.ResumeLayout(false);
-            this.collapseItem2.ResumeLayout(false);
+            this.ShowInTaskbar = false;
+            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
+            this.Text = "Settings";
+            this.windowBar.ResumeLayout(false);
+            this.generalCard.ResumeLayout(false);
+            this.algorithmCard.ResumeLayout(false);
+            this.frustumPanel.ResumeLayout(false);
+            this.footerBar.ResumeLayout(false);
             this.ResumeLayout(false);
+        }
 
+        /// <summary>创建设置窗口统一排版的标签。</summary>
+        private static System.Windows.Forms.Label CreateLabel(
+            string name,
+            string text,
+            int x,
+            int y,
+            int width,
+            int height,
+            bool isBold,
+            float fontSize)
+        {
+            System.Windows.Forms.Label label = new System.Windows.Forms.Label();
+            label.AutoEllipsis = true;
+            label.BackColor = System.Drawing.Color.Transparent;
+            label.Font = new System.Drawing.Font(
+                "Microsoft YaHei UI",
+                fontSize,
+                isBold ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular,
+                System.Drawing.GraphicsUnit.Point,
+                ((byte)(134)));
+            label.ForeColor = isBold
+                ? System.Drawing.Color.FromArgb(15, 23, 42)
+                : System.Drawing.Color.FromArgb(71, 85, 105);
+            label.Location = new System.Drawing.Point(x, y);
+            label.Name = name;
+            label.Size = new System.Drawing.Size(width, height);
+            label.Text = text;
+            label.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            label.UseMnemonic = false;
+            return label;
+        }
+
+        /// <summary>创建带统一尺寸和边框的现代文本输入。</summary>
+        private static ModernTextField CreateTextField(string name, int x, int y, int width, int height)
+        {
+            ModernTextField field = new ModernTextField();
+            field.BorderColor = System.Drawing.Color.FromArgb(203, 213, 225);
+            field.Location = new System.Drawing.Point(x, y);
+            field.Name = name;
+            field.Size = new System.Drawing.Size(width, height);
+            return field;
+        }
+
+        /// <summary>创建声明范围、精度和步长的现代数值输入。</summary>
+        private static ModernNumericField CreateNumericField(
+            string name,
+            int x,
+            int y,
+            int width,
+            int height,
+            decimal minimum,
+            decimal maximum,
+            int decimalPlaces,
+            decimal increment)
+        {
+            ModernNumericField field = new ModernNumericField();
+            field.BorderColor = System.Drawing.Color.FromArgb(203, 213, 225);
+            field.DecimalPlaces = decimalPlaces;
+            field.Increment = increment;
+            field.Location = new System.Drawing.Point(x, y);
+            field.Maximum = maximum;
+            field.Minimum = minimum;
+            field.Name = name;
+            field.Size = new System.Drawing.Size(width, height);
+            return field;
         }
 
         #endregion
 
-        private AntdUI.PageHeader windowBar;
-        private AntdUI.Collapse collapse1;
-        private AntdUI.CollapseItem collapseItem1;
-        private AntdUI.CollapseItem collapseItem2;
-        private AntdUI.Input inputDeviceNo;
-        private AntdUI.Label label20;
-        private AntdUI.Label label1;
-        private AntdUI.Input inputHeight;
-        private AntdUI.Input inputWidth;
-        private AntdUI.Input inputLength;
-        private AntdUI.InputNumber inputOutlierRemovalRadiusSearch;
-        private AntdUI.Label label2;
-        private AntdUI.InputNumber inputVolSize;
-        private AntdUI.Label label4;
-        private AntdUI.Divider divider2;
-        private AntdUI.InputNumber inputHeightFilter;
-        private AntdUI.Label label6;
-        private AntdUI.Label label3;
-        private AntdUI.InputNumber inputROILength;
-        private AntdUI.InputNumber inputROIWidth;
-        private AntdUI.Label label5;
-        private AntdUI.InputNumber inputDown;
-        private AntdUI.InputNumber inputUpper;
-        private AntdUI.Switch switchRdist;
-        private AntdUI.Label label11;
-        private AntdUI.Label labelTopTrim;
-        private AntdUI.InputNumber inputTopMarginLength;
-        private AntdUI.InputNumber inputTopMarginWidth;
-        private AntdUI.Label labelTopMarginLength;
-        private AntdUI.Label labelTopMarginWidth;
-        private AntdUI.Label labelBottomTrim;
-        private AntdUI.InputNumber inputBottomMarginLength;
-        private AntdUI.InputNumber inputBottomMarginWidth;
-        private AntdUI.Label labelBottomMarginLength;
-        private AntdUI.Label labelBottomMarginWidth;
-        private AntdUI.Input inputRequestUrl;
-        private AntdUI.Label label7;
-        private AntdUI.Label lblServerHint;
+        private System.Windows.Forms.Panel windowBar;
+        private System.Windows.Forms.Panel headerBottomBorder;
+        private ModernButton btnDialogClose;
+        private System.Windows.Forms.Label lblSettingsTitle;
+        private RoundedCard generalCard;
+        private System.Windows.Forms.Label lblGeneralTitle;
+        private System.Windows.Forms.Label label20;
+        private ModernTextField inputDeviceNo;
+        private System.Windows.Forms.Label label7;
+        private ModernTextField inputRequestUrl;
+        private System.Windows.Forms.Label lblServerHint;
+        private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.Label lblLength;
+        private ModernTextField inputLength;
+        private System.Windows.Forms.Label lblWidth;
+        private ModernTextField inputWidth;
+        private System.Windows.Forms.Label lblHeight;
+        private ModernTextField inputHeight;
+        private RoundedCard algorithmCard;
+        private System.Windows.Forms.Label lblAlgorithmTitle;
+        private RoundedCard frustumPanel;
+        private System.Windows.Forms.Label lblFrustumTitle;
+        private System.Windows.Forms.Label labelTopMarginLength;
+        private ModernNumericField inputTopMarginLength;
+        private System.Windows.Forms.Label labelTopMarginWidth;
+        private ModernNumericField inputTopMarginWidth;
+        private System.Windows.Forms.Label labelBottomMarginLength;
+        private ModernNumericField inputBottomMarginLength;
+        private System.Windows.Forms.Label labelBottomMarginWidth;
+        private ModernNumericField inputBottomMarginWidth;
+        private System.Windows.Forms.Label label6;
+        private ModernNumericField inputHeightFilter;
+        private System.Windows.Forms.Label label4;
+        private ModernNumericField inputVolSize;
+        private System.Windows.Forms.Label label2;
+        private ModernNumericField inputOutlierRemovalRadiusSearch;
+        private System.Windows.Forms.Label label11;
+        private ModernToggleSwitch switchRdist;
+        private System.Windows.Forms.Label label3;
+        private ModernNumericField inputROILength;
+        private System.Windows.Forms.Label lblRoiWidth;
+        private ModernNumericField inputROIWidth;
+        private System.Windows.Forms.Label lblUpper;
+        private ModernNumericField inputUpper;
+        private System.Windows.Forms.Label lblDown;
+        private ModernNumericField inputDown;
+        private System.Windows.Forms.Panel footerBar;
+        private System.Windows.Forms.Panel footerTopBorder;
+        private ModernButton btnCancel;
+        private ModernButton btnSave;
     }
 }
