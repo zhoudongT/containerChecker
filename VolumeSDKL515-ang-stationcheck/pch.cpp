@@ -30,7 +30,6 @@ std::list<AS_CAM_PTR> devList;
 
 static boost::atomic<bool> callBackGround(false);
 static boost::atomic<bool> getVol(false);
-static bool initBack = true;
 static bool getFirstPoints = true;
 static bool getBackZoom = false;
 static float heightTemp = 0.0f;
@@ -704,16 +703,9 @@ static void StopWorker()
 	if (g_workerThread.joinable()) g_workerThread.join();
 }
 
-bool deleteFile(const std::string& path) {
-	return (std::remove(path.c_str()) == 0);
-}
-
 bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, pcl::PointCloud<pcl::PointXYZ>::Ptr output_cloud) {
 	if (raw_data == nullptr || width <= 0 || height <= 0 || output_cloud == nullptr) return false;
 	heightTempFirstFlag = true;
-	if (!initBack) {
-		deleteFile("background.ply");
-	}
 	pcl::PointCloud<pcl::PointXYZ>::Ptr pclbacktemp(new pcl::PointCloud<pcl::PointXYZ>);
 	int nRet = pcl::io::loadPLYFile<pcl::PointXYZ>("background.ply", *pclbacktemp);
 	const size_t expectedPointCount = static_cast<size_t>(width) * static_cast<size_t>(height);
@@ -733,10 +725,6 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 			}
 		}
 		pcl::io::savePLYFile("background.ply", *pclbacktemp);
-	}
-	else
-	{
-		initBack = false;
 	}
 	const int backStartX = std::max(0, std::min(width, backLeftUp.x));
 	const int backStartY = std::max(0, std::min(height, backLeftUp.y));

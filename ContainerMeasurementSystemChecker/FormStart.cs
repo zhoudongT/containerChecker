@@ -504,6 +504,36 @@ namespace ContainerMeasurementSystem
             _displayedVolume = 0f;
         }
 
+        /// <summary>删除当前工作目录或应用目录中的背景点云文件。</summary>
+        private static void DeleteBackgroundPlyFile()
+        {
+            string[] paths =
+            {
+                Path.Combine(Environment.CurrentDirectory, "background.ply"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "background.ply")
+            };
+
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (i > 0 && string.Equals(paths[i], paths[0], StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (File.Exists(paths[i]))
+                {
+                    try
+                    {
+                        File.Delete(paths[i]);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine("删除 background.ply 失败: " + ex);
+                    }
+                }
+            }
+        }
+
         /// <summary>启动相机采集并记录看门狗应维持的运行状态。</summary>
         private void btnStart_Click(object sender, EventArgs e)
         {
@@ -679,6 +709,7 @@ namespace ContainerMeasurementSystem
         /// <summary>重置背景并清除上一轮体积稳定状态。</summary>
         private void btnCal_Click(object sender, EventArgs e)
         {
+            DeleteBackgroundPlyFile();
             ResetVolumeStabilizer();
             sieansVolumeSDK.ResetBG();
         }
