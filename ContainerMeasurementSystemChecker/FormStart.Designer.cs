@@ -294,7 +294,11 @@ namespace ContainerMeasurementSystem
             //
             // btnDepth
             //
-            this.btnDepth.BorderColor = System.Drawing.Color.FromArgb(71, 85, 105);
+            this.btnDepth.ActiveBorderColor = System.Drawing.Color.FromArgb(59, 130, 246);
+            this.btnDepth.ActiveBorderThickness = 1F;
+            this.btnDepth.ActiveFillColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnDepth.ActiveTextColor = System.Drawing.Color.White;
+            this.btnDepth.BorderColor = System.Drawing.Color.FromArgb(51, 65, 85);
             this.btnDepth.CornerRadius = 7;
             this.btnDepth.FillColor = System.Drawing.Color.FromArgb(30, 41, 59);
             this.btnDepth.Font = new System.Drawing.Font("Microsoft YaHei UI", 8.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
@@ -311,18 +315,22 @@ namespace ContainerMeasurementSystem
             //
             // btnRgb
             //
-            this.btnRgb.BorderColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnRgb.ActiveBorderColor = System.Drawing.Color.FromArgb(59, 130, 246);
+            this.btnRgb.ActiveBorderThickness = 1F;
+            this.btnRgb.ActiveFillColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnRgb.ActiveTextColor = System.Drawing.Color.White;
+            this.btnRgb.BorderColor = System.Drawing.Color.FromArgb(51, 65, 85);
             this.btnRgb.CornerRadius = 7;
-            this.btnRgb.FillColor = System.Drawing.Color.FromArgb(37, 99, 235);
+            this.btnRgb.FillColor = System.Drawing.Color.FromArgb(30, 41, 59);
             this.btnRgb.Font = new System.Drawing.Font("Microsoft YaHei UI", 8.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
-            this.btnRgb.HoverColor = System.Drawing.Color.FromArgb(29, 78, 216);
+            this.btnRgb.HoverColor = System.Drawing.Color.FromArgb(51, 65, 85);
             this.btnRgb.HoverTextColor = System.Drawing.Color.White;
             this.btnRgb.Location = new System.Drawing.Point(476, 6);
             this.btnRgb.Name = "btnRgb";
             this.btnRgb.Size = new System.Drawing.Size(98, 28);
             this.btnRgb.TabIndex = 0;
             this.btnRgb.Text = "彩色 RGB";
-            this.btnRgb.TextColor = System.Drawing.Color.White;
+            this.btnRgb.TextColor = System.Drawing.Color.FromArgb(203, 213, 225);
             this.btnRgb.UseVisualStyleBackColor = false;
             this.btnRgb.Click += new System.EventHandler(this.ViewMode_Click);
             //

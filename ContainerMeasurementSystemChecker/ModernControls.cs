@@ -57,6 +57,34 @@ namespace ContainerMeasurementSystem
         {
             return logicalPixels * control.DeviceDpi / 96f;
         }
+
+        /// <summary>沿父级控件查找圆角控件外部应显示的实心环绕色。</summary>
+        public static Color GetSurroundingColor(Control control)
+        {
+            Control current = control == null ? null : control.Parent;
+            while (current != null)
+            {
+                if (current is ModernNumericField || current is ModernTextField)
+                {
+                    return Color.White;
+                }
+
+                RoundedCard card = current as RoundedCard;
+                if (card != null && card.FillColor.A == 255)
+                {
+                    return card.FillColor;
+                }
+
+                if (current.BackColor != Color.Transparent && current.BackColor.A == 255)
+                {
+                    return current.BackColor;
+                }
+
+                current = current.Parent;
+            }
+
+            return SystemColors.Control;
+        }
     }
 
     /// <summary>绘制无阴影、细边框的双缓冲圆角内容卡片。</summary>
@@ -174,6 +202,10 @@ namespace ContainerMeasurementSystem
         private Color _textColor = Color.FromArgb(15, 23, 42);
         private Color _hoverTextColor = Color.FromArgb(15, 23, 42);
         private Color _borderColor = Color.FromArgb(203, 213, 225);
+        private Color _activeFillColor = Color.FromArgb(239, 246, 255);
+        private Color _activeTextColor = Color.FromArgb(37, 99, 235);
+        private Color _activeBorderColor = Color.FromArgb(37, 99, 235);
+        private float _activeBorderThickness = 2f;
         private bool _isActive;
         private bool _isHovered;
         private bool _isPressed;
@@ -257,6 +289,46 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        public Color ActiveFillColor
+        {
+            get { return _activeFillColor; }
+            set
+            {
+                _activeFillColor = value;
+                Invalidate();
+            }
+        }
+
+        public Color ActiveTextColor
+        {
+            get { return _activeTextColor; }
+            set
+            {
+                _activeTextColor = value;
+                Invalidate();
+            }
+        }
+
+        public Color ActiveBorderColor
+        {
+            get { return _activeBorderColor; }
+            set
+            {
+                _activeBorderColor = value;
+                Invalidate();
+            }
+        }
+
+        public float ActiveBorderThickness
+        {
+            get { return _activeBorderThickness; }
+            set
+            {
+                _activeBorderThickness = Math.Max(0f, value);
+                Invalidate();
+            }
+        }
+
         [DefaultValue(false)]
         public bool IsActive
         {
@@ -305,10 +377,31 @@ namespace ContainerMeasurementSystem
             Invalidate();
         }
 
+        /// <summary>避免基类先绘制矩形背景，圆角外部区域统一在 OnPaint 中清除。</summary>
+        protected override void OnPaintBackground(PaintEventArgs pevent)
+        {
+            // Background is cleared in OnPaint to avoid double-buffer corner bleed.
+        }
+
+        /// <summary>父级变化时重绘按钮，确保圆角外部采用新的环绕色。</summary>
+        protected override void OnParentChanged(EventArgs e)
+        {
+            base.OnParentChanged(e);
+            Invalidate();
+        }
+
+        /// <summary>背景色变化时重绘按钮，确保圆角外部没有旧颜色残留。</summary>
+        protected override void OnBackColorChanged(EventArgs e)
+        {
+            base.OnBackColorChanged(e);
+            Invalidate();
+        }
+
         /// <summary>按当前交互状态绘制圆角表面、边框和清晰居中文字。</summary>
         protected override void OnPaint(PaintEventArgs pevent)
         {
             Graphics graphics = pevent.Graphics;
+            graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
@@ -335,10 +428,10 @@ namespace ContainerMeasurementSystem
 
             if (_isActive && Enabled)
             {
-                fill = Color.FromArgb(239, 246, 255);
-                text = Color.FromArgb(37, 99, 235);
-                border = Color.FromArgb(37, 99, 235);
-                borderThickness = 2f;
+                fill = _activeFillColor;
+                text = _activeTextColor;
+                border = _activeBorderColor;
+                borderThickness = _activeBorderThickness;
             }
 
             float scaledBorder = ModernControlDrawing.Scale(this, borderThickness);
@@ -406,10 +499,16 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        /// <summary>避免基类先绘制矩形背景，圆角外部区域统一在 OnPaint 中清除。</summary>
+        protected override void OnPaintBackground(PaintEventArgs pevent)
+        {
+            // Background is cleared in OnPaint to avoid double-buffer corner bleed.
+        }
+
         /// <summary>绘制 14 像素轨道和按真实比例裁切的彩色填充。</summary>
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
+            e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             float trackHeight = Math.Min(ModernControlDrawing.Scale(this, 14f), Height);
             RectangleF trackBounds = new RectangleF(0f, (Height - trackHeight) / 2f, Width, trackHeight);
@@ -476,10 +575,16 @@ namespace ContainerMeasurementSystem
             Invalidate();
         }
 
+        /// <summary>避免基类先绘制矩形背景，圆角外部区域统一在 OnPaint 中清除。</summary>
+        protected override void OnPaintBackground(PaintEventArgs pevent)
+        {
+            // Background is cleared in OnPaint to avoid double-buffer corner bleed.
+        }
+
         /// <summary>根据语义状态绘制浅色背景、状态点和单行文本。</summary>
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
+            e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
@@ -648,10 +753,16 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        /// <summary>避免基类先绘制矩形背景，圆角外部区域统一在 OnPaint 中清除。</summary>
+        protected override void OnPaintBackground(PaintEventArgs pevent)
+        {
+            // Background is cleared in OnPaint to avoid double-buffer corner bleed.
+        }
+
         /// <summary>绘制开关轨道、动画滑块和键盘焦点。</summary>
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
+            e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             float inset = ModernControlDrawing.Scale(this, 1f);
             RectangleF trackBounds = new RectangleF(inset, inset, Width - inset * 2f, Height - inset * 2f);
@@ -982,10 +1093,16 @@ namespace ContainerMeasurementSystem
             _valueTextBox.Text = _value.ToString(format, CultureInfo.InvariantCulture);
         }
 
+        /// <summary>避免基类先绘制矩形背景，圆角外部区域统一在 OnPaint 中清除。</summary>
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Background is cleared in OnPaint to avoid double-buffer corner bleed.
+        }
+
         /// <summary>绘制白色圆角输入表面及普通或焦点边框。</summary>
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
+            e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Color border = _hasFocus ? Color.FromArgb(37, 99, 235) : _borderColor;
             float thickness = ModernControlDrawing.Scale(this, _hasFocus ? 2f : 1f);
@@ -1210,10 +1327,16 @@ namespace ContainerMeasurementSystem
             }
         }
 
+        /// <summary>避免基类先绘制矩形背景，圆角外部区域统一在 OnPaint 中清除。</summary>
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Background is cleared in OnPaint to avoid double-buffer corner bleed.
+        }
+
         /// <summary>绘制白色圆角输入表面及普通、错误或焦点边框。</summary>
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
+            e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Color border = _hasFocus ? Color.FromArgb(37, 99, 235) : _borderColor;
             float thickness = ModernControlDrawing.Scale(this, _hasFocus ? 2f : 1f);
