@@ -103,6 +103,7 @@
     <Compile Include="IniUtility.cs" />
     <Compile Include="JsonHelper.cs" />
     <Compile Include="LanguageManager.cs" />
+    <Compile Include="PowerManager.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="RunMain.cs" />

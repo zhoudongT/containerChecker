@@ -28,7 +28,9 @@
         /// </summary>
         private void InitializeComponent()
         {
+            this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormStart));
+            this.notifyIcon = new System.Windows.Forms.NotifyIcon(this.components);
             this.panel4 = new AntdUI.Panel();
             this.btnSwitch = new AntdUI.Button();
             this.pictOnline = new System.Windows.Forms.PictureBox();
@@ -410,7 +412,7 @@
             this.btn_help.Dock = System.Windows.Forms.DockStyle.Right;
             this.btn_help.Font = new System.Drawing.Font("Arial", 24F);
             this.btn_help.Ghost = true;
-            this.btn_help.IconSvg = "QuestionCircleOutlined";
+            this.btn_help.IconSvg = "MinusOutlined";
             this.btn_help.Location = new System.Drawing.Point(796, 0);
             this.btn_help.Name = "btn_help";
             this.btn_help.Radius = 0;
@@ -418,6 +420,10 @@
             this.btn_help.TabIndex = 24;
             this.btn_help.WaveSize = 0;
             this.btn_help.Click += new System.EventHandler(this.btn_help_Click);
+            //
+            // notifyIcon
+            //
+            this.notifyIcon.MouseClick += new System.Windows.Forms.MouseEventHandler(this.notifyIcon_MouseClick);
             // 
             // labelTime1
             // 
@@ -515,6 +521,7 @@
         private AntdUI.Button btn_help;
         private AntdUI.Label lblVersion;
         private AntdUI.Button btn_lang;
+        private System.Windows.Forms.NotifyIcon notifyIcon;
     }
 }
 

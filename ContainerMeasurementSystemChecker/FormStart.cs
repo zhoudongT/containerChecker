@@ -5,6 +5,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ContainerMeasurementSystem
@@ -32,6 +35,18 @@ namespace ContainerMeasurementSystem
         private bool _hasStableVolume;
         private float _emaVolume;
         private float _displayedVolume;
+        private readonly object _cameraLifecycleSync = new object();
+        private readonly object _cameraDataTimeSync = new object();
+        private DateTime _lastCameraDataTime = DateTime.Now;
+        private DateTime _lastTickUtc = DateTime.UtcNow;
+        private System.Windows.Forms.Timer _cameraWatchdogTimer;
+        private System.Windows.Forms.Timer _suspendDetectTimer;
+        private PowerManager _powerManager;
+        private bool _isRestartingCamera;
+        private volatile bool _cameraShouldRun;
+        private volatile bool _isClosing;
+        private Icon _trayIcon;
+        private IntPtr _trayIconHandle = IntPtr.Zero;
 
         /// <summary>加载已保存语言，初始化界面和 SDK，并应用当前语言文本。</summary>
         public FormStart()
@@ -58,6 +73,7 @@ namespace ContainerMeasurementSystem
                 || alertMessage.Text == "No warnings";
             LanguageManager.ApplyLanguage(this);
             btn_lang.Text = LanguageManager.GetText("Language.Toggle");
+            notifyIcon.Text = LanguageManager.GetText("Tray.Tooltip");
             ApplyWarnStateText();
 
             if (showsDefaultAlert)
@@ -187,6 +203,11 @@ namespace ContainerMeasurementSystem
         /// <summary>把 SDK 数据切回 UI 线程，并接管或释放回调传入的 Bitmap。</summary>
         private void ThreadDataInterpreted(int type, object objData)
         {
+            if (type == 0 || type == 1 || type == 2)
+            {
+                MarkCameraDataReceived();
+            }
+
             if (!this.IsHandleCreated || this.IsDisposed || this.Disposing)
             {
                 DisposeImageData(type, objData);
@@ -407,9 +428,16 @@ namespace ContainerMeasurementSystem
             _displayedVolume = 0f;
         }
 
+        /// <summary>启动相机采集并记录看门狗应维持的运行状态。</summary>
         private void btnStart_Click(object sender, EventArgs e)
         {
-            sieansVolumeSDK.ConnectCamera("");
+            lock (_cameraLifecycleSync)
+            {
+                sieansVolumeSDK.ConnectCamera("");
+                _cameraShouldRun = true;
+            }
+
+            MarkCameraDataReceived();
             btnStop.Enabled = true;
             btnStart.Enabled = false;
         }
@@ -418,7 +446,12 @@ namespace ContainerMeasurementSystem
         private void btnStop_Click(object sender, EventArgs e)
         {
             ResetVolumeStabilizer();
-            sieansVolumeSDK.Stop();
+            lock (_cameraLifecycleSync)
+            {
+                _cameraShouldRun = false;
+                sieansVolumeSDK.Stop();
+            }
+
             btnStop.Enabled = false;
             btnStart.Enabled = true;
         }
@@ -605,17 +638,209 @@ namespace ContainerMeasurementSystem
 
         }
 
+        /// <summary>把主窗口隐藏到系统托盘。</summary>
         private void btn_help_Click(object sender, EventArgs e)
         {
-
+            MinimizeToTray();
         }
+
         private BgHttpUploader _uploader;
 
-        /// <summary>启动相机，并根据当前配置创建后台上传器。</summary>
+        /// <summary>启动电源保活、运行监测、相机采集和后台上传器。</summary>
         private void FormStart_Load(object sender, EventArgs e)
         {
+            _powerManager = new PowerManager();
+            _powerManager.PowerModeChanged += OnPowerModeChanged;
+            _powerManager.PreventSleep();
+
+            _cameraWatchdogTimer = new System.Windows.Forms.Timer();
+            _cameraWatchdogTimer.Interval = 1000;
+            _cameraWatchdogTimer.Tick += CameraWatchdog_Tick;
+            _cameraWatchdogTimer.Start();
+
+            _lastTickUtc = DateTime.UtcNow;
+            _suspendDetectTimer = new System.Windows.Forms.Timer();
+            _suspendDetectTimer.Interval = 5000;
+            _suspendDetectTimer.Tick += SuspendDetectTimer_Tick;
+            _suspendDetectTimer.Start();
+
             btnStart_Click(null, null);
             ReplaceUploader(Settings.Default.RequestUrl);
+        }
+
+        /// <summary>隐藏主窗口，初始化托盘图标并显示当前语言的后台运行提示。</summary>
+        private void MinimizeToTray()
+        {
+            EnsureTrayIcon();
+            notifyIcon.Text = LanguageManager.GetText("Tray.Tooltip");
+            notifyIcon.Visible = true;
+            Hide();
+            notifyIcon.ShowBalloonTip(
+                2000,
+                LanguageManager.GetText("Tray.Title"),
+                LanguageManager.GetText("Tray.MinimizedTip"),
+                ToolTipIcon.Info);
+        }
+
+        /// <summary>从系统托盘恢复主窗口并重新获得输入焦点。</summary>
+        private void RestoreFromTray()
+        {
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+            notifyIcon.Visible = false;
+        }
+
+        /// <summary>响应托盘左键单击并恢复主窗口。</summary>
+        private void notifyIcon_MouseClick(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                RestoreFromTray();
+            }
+        }
+
+        /// <summary>按需从应用位图资源创建托盘图标及其原生句柄。</summary>
+        private void EnsureTrayIcon()
+        {
+            if (_trayIcon != null)
+            {
+                return;
+            }
+
+            _trayIconHandle = Properties.Resources.icon_logo.GetHicon();
+            _trayIcon = Icon.FromHandle(_trayIconHandle);
+            notifyIcon.Icon = _trayIcon;
+        }
+
+        /// <summary>每秒检查相机数据流，连续十秒无数据时在后台重启相机。</summary>
+        private void CameraWatchdog_Tick(object sender, EventArgs e)
+        {
+            if (IsDisposed || !IsHandleCreated || !btnStop.Enabled || _isRestartingCamera)
+            {
+                return;
+            }
+
+            if ((DateTime.Now - GetLastCameraDataTime()).TotalSeconds < 10.0)
+            {
+                return;
+            }
+
+            _isRestartingCamera = true;
+            ResetVolumeStabilizer();
+            Task.Run(
+                () =>
+                {
+                    try
+                    {
+                        lock (_cameraLifecycleSync)
+                        {
+                            sieansVolumeSDK.DeConnectCamera("");
+                            Thread.Sleep(500);
+                            if (!_isClosing && !IsDisposed && _cameraShouldRun)
+                            {
+                                sieansVolumeSDK.ConnectCamera("");
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine("相机看门狗重启失败: " + ex);
+                    }
+                    finally
+                    {
+                        CompleteCameraRestartOnUiThread();
+                    }
+                });
+        }
+
+        /// <summary>在 UI 线程结束相机重启状态，并重新开始十秒无数据计时。</summary>
+        private void CompleteCameraRestartOnUiThread()
+        {
+            if (_isClosing || IsDisposed || !IsHandleCreated)
+            {
+                return;
+            }
+
+            try
+            {
+                BeginInvoke(
+                    new Action(
+                        () =>
+                        {
+                            MarkCameraDataReceived();
+                            _isRestartingCamera = false;
+                        }));
+            }
+            catch (InvalidOperationException)
+            {
+                // 窗口关闭期间句柄可能在检查后销毁，无需再更新 UI 状态。
+            }
+        }
+
+        /// <summary>定期刷新防休眠请求，并通过计时跳变识别未收到系统事件的恢复场景。</summary>
+        private void SuspendDetectTimer_Tick(object sender, EventArgs e)
+        {
+            DateTime currentTickUtc = DateTime.UtcNow;
+            _powerManager.RefreshPreventSleep();
+
+            if ((currentTickUtc - _lastTickUtc).TotalSeconds > 15.0)
+            {
+                MarkCameraDataReceived();
+                if (Visible)
+                {
+                    Refresh();
+                }
+            }
+
+            _lastTickUtc = currentTickUtc;
+        }
+
+        /// <summary>在系统恢复后安全地重置相机无数据计时。</summary>
+        private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (e.Mode != Microsoft.Win32.PowerModes.Resume || _isClosing || IsDisposed)
+            {
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                if (!IsHandleCreated)
+                {
+                    return;
+                }
+
+                try
+                {
+                    BeginInvoke(new Action(MarkCameraDataReceived));
+                }
+                catch (InvalidOperationException)
+                {
+                    // 窗口关闭期间句柄可能在检查后销毁，无需再更新时间。
+                }
+                return;
+            }
+
+            MarkCameraDataReceived();
+        }
+
+        /// <summary>记录最近一次相机帧、测量结果或恢复事件的本地时间。</summary>
+        private void MarkCameraDataReceived()
+        {
+            lock (_cameraDataTimeSync)
+            {
+                _lastCameraDataTime = DateTime.Now;
+            }
+        }
+
+        /// <summary>线程安全地读取最近一次相机数据时间。</summary>
+        private DateTime GetLastCameraDataTime()
+        {
+            lock (_cameraDataTimeSync)
+            {
+                return _lastCameraDataTime;
+            }
         }
 
         /// <summary>释放旧上传器，并仅在地址非空时创建新实例。</summary>
@@ -638,19 +863,27 @@ namespace ContainerMeasurementSystem
         /// <summary>关闭窗口前停止 SDK 线程、反初始化原生库，并释放托管资源。</summary>
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            _isClosing = true;
+            _cameraShouldRun = false;
+
             try
             {
+                DisposeOperationalResources();
+
                 if (sieansVolumeSDK != null)
                 {
-                    try
+                    lock (_cameraLifecycleSync)
                     {
-                        sieansVolumeSDK.DeConnectCamera(null);
-                    }
-                    finally
-                    {
-                        sieansVolumeSDK.DataInterpreted -= ThreadDataInterpreted;
-                        sieansVolumeSDK.StateReceived -= ThreadStateReceived;
-                        sieansVolumeSDK.Deinit();
+                        try
+                        {
+                            sieansVolumeSDK.DeConnectCamera(null);
+                        }
+                        finally
+                        {
+                            sieansVolumeSDK.DataInterpreted -= ThreadDataInterpreted;
+                            sieansVolumeSDK.StateReceived -= ThreadStateReceived;
+                            sieansVolumeSDK.Deinit();
+                        }
                     }
                 }
 
@@ -672,5 +905,53 @@ namespace ContainerMeasurementSystem
                 base.OnFormClosing(e);
             }
         }
+
+        /// <summary>停止运行监测，并释放电源管理器、托盘组件和原生图标句柄。</summary>
+        private void DisposeOperationalResources()
+        {
+            if (_cameraWatchdogTimer != null)
+            {
+                _cameraWatchdogTimer.Stop();
+                _cameraWatchdogTimer.Tick -= CameraWatchdog_Tick;
+                _cameraWatchdogTimer.Dispose();
+                _cameraWatchdogTimer = null;
+            }
+
+            if (_suspendDetectTimer != null)
+            {
+                _suspendDetectTimer.Stop();
+                _suspendDetectTimer.Tick -= SuspendDetectTimer_Tick;
+                _suspendDetectTimer.Dispose();
+                _suspendDetectTimer = null;
+            }
+
+            if (_powerManager != null)
+            {
+                _powerManager.PowerModeChanged -= OnPowerModeChanged;
+                _powerManager.Dispose();
+                _powerManager = null;
+            }
+
+            notifyIcon.Visible = false;
+            notifyIcon.Icon = null;
+            notifyIcon.Dispose();
+
+            if (_trayIcon != null)
+            {
+                _trayIcon.Dispose();
+                _trayIcon = null;
+            }
+
+            if (_trayIconHandle != IntPtr.Zero)
+            {
+                DestroyIcon(_trayIconHandle);
+                _trayIconHandle = IntPtr.Zero;
+            }
+        }
+
+        /// <summary>释放由 Bitmap.GetHicon 创建的原生图标句柄。</summary>
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool DestroyIcon(IntPtr hIcon);
     }
 }
