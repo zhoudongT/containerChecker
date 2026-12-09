@@ -30,6 +30,7 @@ std::list<AS_CAM_PTR> devList;
 
 static boost::atomic<bool> callBackGround(false);
 static boost::atomic<bool> getVol(false);
+static boost::atomic<bool> g_bgCalibrated(false);
 static bool getFirstPoints = true;
 static bool getBackZoom = false;
 static float heightTemp = 0.0f;
@@ -113,9 +114,12 @@ static AppPm_Cb callbackpm;
 /** 向已注册的调用方发送事件；未注册事件回调时安全忽略。 */
 static inline void EmitEvent(int32_t id, const char* msg)
 {
-	if (g_eventCallback)
-	{
-		g_eventCallback(id, msg);
+	try {
+		if (g_eventCallback)
+		{
+			g_eventCallback(id, msg);
+		}
+	} catch (...) {
 	}
 }
 
@@ -658,18 +662,24 @@ static void WorkerThreadFunc()
 			g_taskQueue.pop();
 		}
 		if (t.mode == TaskMode_Exit) break;
+		try {
 		const float* raw = t.pointData.empty() ? nullptr : t.pointData.data();
 		size_t point_count = t.pointData.size() / 3;
 		pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
 		pcl::PointCloud<pcl::PointXYZ> cloudSource;
 		if (t.mode == TaskMode_BackGround) {
 			if (ConvertToPCLCloudBackGround(raw, t.width, t.height, cloud)) {
+				g_bgCalibrated = true;
 				getBackZoom = true;
 				ContainerInfo* bgInfo = CalBackPoints(raw, point_count, t.width, t.height, cloudSource);
 				if (bgInfo) delete bgInfo;
+				EmitEvent(0, "Ready");
 			}
-			EmitEvent(0, "Ready");
+			else {
+				g_bgCalibrated = false;
+			}
 		} else if (t.mode == TaskMode_GetVol) {
+			if (!g_bgCalibrated.load()) continue;
 			ContainerInfo* info = CalBackPoints(raw, point_count, t.width, t.height, cloudSource);
 			if (info) {
 				EmitEvent(200, "MEASURE_SUCCESS");
@@ -679,6 +689,12 @@ static void WorkerThreadFunc()
 				}
 				delete info;
 			}
+		}
+		} catch (...) {
+			if (t.mode == TaskMode_BackGround) {
+				g_bgCalibrated = false;
+			}
+			EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		}
 	}
 }
@@ -704,8 +720,16 @@ static void StopWorker()
 }
 
 bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, pcl::PointCloud<pcl::PointXYZ>::Ptr output_cloud) {
+	try {
 	if (raw_data == nullptr || width <= 0 || height <= 0 || output_cloud == nullptr) return false;
-	heightTempFirstFlag = true;
+	bool capturedNewBackground = false;
+	Eigen::Matrix4f localBeginX = Eigen::Matrix4f::Identity();
+	Eigen::Matrix4f localEndX = Eigen::Matrix4f::Identity();
+	Eigen::Matrix4f localBeginY = Eigen::Matrix4f::Identity();
+	Eigen::Matrix4f localEndY = Eigen::Matrix4f::Identity();
+	float localHeightTemp = 0.0f;
+	float localHeightTempFirst = 0.0f;
+	bool localHeightTempFirstFlag = true;
 	pcl::PointCloud<pcl::PointXYZ>::Ptr pclbacktemp(new pcl::PointCloud<pcl::PointXYZ>);
 	int nRet = pcl::io::loadPLYFile<pcl::PointXYZ>("background.ply", *pclbacktemp);
 	const size_t expectedPointCount = static_cast<size_t>(width) * static_cast<size_t>(height);
@@ -724,7 +748,7 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 					pclbacktemp->push_back(p);
 			}
 		}
-		pcl::io::savePLYFile("background.ply", *pclbacktemp);
+		capturedNewBackground = true;
 	}
 	const int backStartX = std::max(0, std::min(width, backLeftUp.x));
 	const int backStartY = std::max(0, std::min(height, backLeftUp.y));
@@ -732,6 +756,7 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 		width, static_cast<int64_t>(backLeftUp.x) + std::max(0, backImageWidth))));
 	const int backEndY = static_cast<int>(std::max<int64_t>(0, std::min<int64_t>(
 		height, static_cast<int64_t>(backLeftUp.y) + std::max(0, backImageHeight))));
+	output_cloud->clear();
 	for (int i = 0; i < height; i++)
 	{
 		for (int j = 0; j < width; j++) {
@@ -741,9 +766,16 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 				p.x = pclbacktemp->points[i*width + j].x;  // 毫米转米
 				p.y = pclbacktemp->points[i*width + j].y;
 				p.z = pclbacktemp->points[i*width + j].z;
-				output_cloud->push_back(p);
+				if (std::isfinite(p.x) && std::isfinite(p.y) &&
+					std::isfinite(p.z) && p.z > 10.0f) {
+					output_cloud->push_back(p);
+				}
 			}
 		}
+	}
+	if (output_cloud->points.size() < 10) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
 	}
 	pcl::SACSegmentation<pcl::PointXYZ> segPlane;
 	pcl::ModelCoefficients::Ptr coefficientsPlaneFst(new pcl::ModelCoefficients);
@@ -769,38 +801,44 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 	float b = coefficientsPlaneFst->values[1];
 	float c = coefficientsPlaneFst->values[2];
 	float d = coefficientsPlaneFst->values[3];
-	if (std::fabs(c) < 1e-6f) {
+	if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(c) ||
+		!std::isfinite(d) || std::fabs(c) < 1e-6f) {
 		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
-	heightTemp = std::fabs(d / c);
-	char buffer[10];
-	snprintf(buffer, sizeof(buffer), "%.2f", heightTemp);
+	localHeightTemp = std::fabs(d / c);
+	if (!(std::isfinite(localHeightTemp) && localHeightTemp > 10.0f &&
+		localHeightTemp < 10000.0f)) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
+	char buffer[64];
+	snprintf(buffer, sizeof(buffer), "%.2f", localHeightTemp);
 	EmitEvent(201, buffer);
 
 	double cosx, sinx;
 	double dis = sqrt(pow(a, 2) + pow(b, 2) + pow(c, 2));
-	if (dis < 1e-6) {
+	if (!std::isfinite(dis) || dis < 1e-6) {
 		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
 	cosx = sqrt(pow(a, 2) + pow(c, 2)) / dis;
 	sinx = b / dis;
-	transform_beginX(1, 1) = cosx;
-	transform_beginX(1, 2) = -sinx;
-	transform_beginX(2, 1) = sinx;
-	transform_beginX(2, 2) = cosx;
+	localBeginX(1, 1) = static_cast<float>(cosx);
+	localBeginX(1, 2) = static_cast<float>(-sinx);
+	localBeginX(2, 1) = static_cast<float>(sinx);
+	localBeginX(2, 2) = static_cast<float>(cosx);
 
-	transform_endX(1, 1) = cosx;
-	transform_endX(1, 2) = sinx;
-	transform_endX(2, 1) = -sinx;
-	transform_endX(2, 2) = cosx;
+	localEndX(1, 1) = static_cast<float>(cosx);
+	localEndX(1, 2) = static_cast<float>(sinx);
+	localEndX(2, 1) = static_cast<float>(-sinx);
+	localEndX(2, 2) = static_cast<float>(cosx);
 
 
 	pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud(new pcl::PointCloud<pcl::PointXYZ>());
 	pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_cloud_2(new pcl::PointCloud<pcl::PointXYZ>());
 
-	pcl::transformPointCloud(*output_cloud, *transformed_cloud, transform_beginX);
+	pcl::transformPointCloud(*output_cloud, *transformed_cloud, localBeginX);
 	//pcl::transformPointCloud(*transformed_cloud_2, *transformed_cloud, transform_3);
 
 	pcl::PointIndices::Ptr inliersPlaneX(new pcl::PointIndices());
@@ -818,32 +856,38 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 	float b1 = coefficientsPlaneSed->values[1];
 	float c1 = coefficientsPlaneSed->values[2];
 	float d1 = coefficientsPlaneSed->values[3];
-	if (std::fabs(c1) < 1e-6f) {
+	if (!std::isfinite(a1) || !std::isfinite(b1) || !std::isfinite(c1) ||
+		!std::isfinite(d1) || std::fabs(c1) < 1e-6f) {
 		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
-	heightTemp = std::fabs(d1 / c1);
-	snprintf(buffer, sizeof(buffer), "%.2f", heightTemp); // 安全截断格式输出
+	localHeightTemp = std::fabs(d1 / c1);
+	if (!(std::isfinite(localHeightTemp) && localHeightTemp > 10.0f &&
+		localHeightTemp < 10000.0f)) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
+	snprintf(buffer, sizeof(buffer), "%.2f", localHeightTemp);
 	EmitEvent(202, buffer);
 
 	double dis1 = sqrt(pow(a1, 2) + pow(b1, 2) + pow(c1, 2));
-	if (dis1 < 1e-6) {
+	if (!std::isfinite(dis1) || dis1 < 1e-6) {
 		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
 	double cosy = c1 / dis1;
 	double siny = sqrt(pow(a1, 2) + pow(b1, 2)) / dis1;
-	transform_beginY(0, 0) = cosy;
-	transform_beginY(0, 2) = siny;
-	transform_beginY(2, 0) = -siny;
-	transform_beginY(2, 2) = cosy;
+	localBeginY(0, 0) = static_cast<float>(cosy);
+	localBeginY(0, 2) = static_cast<float>(siny);
+	localBeginY(2, 0) = static_cast<float>(-siny);
+	localBeginY(2, 2) = static_cast<float>(cosy);
 
-	transform_endY(0, 0) = cosy;
-	transform_endY(0, 2) = -siny;
-	transform_endY(2, 0) = siny;
-	transform_endY(2, 2) = cosy;
+	localEndY(0, 0) = static_cast<float>(cosy);
+	localEndY(0, 2) = static_cast<float>(-siny);
+	localEndY(2, 0) = static_cast<float>(siny);
+	localEndY(2, 2) = static_cast<float>(cosy);
 
-	pcl::transformPointCloud(*transformed_cloud, *transformed_cloud_2, transform_beginY);
+	pcl::transformPointCloud(*transformed_cloud, *transformed_cloud_2, localBeginY);
 	segPlane.setInputCloud(transformed_cloud_2);
 	segPlane.segment(*inliersPlaneX, *coefficientsPlaneSed);
 	if (inliersPlaneX->indices.size() == 0) {
@@ -851,34 +895,64 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 		return false;
 	}
 
-	if (coefficientsPlaneSed->values.size() < 4 || std::fabs(coefficientsPlaneSed->values[2]) < 1e-6f) {
+	if (coefficientsPlaneSed->values.size() < 4 ||
+		!std::isfinite(coefficientsPlaneSed->values[2]) ||
+		!std::isfinite(coefficientsPlaneSed->values[3]) ||
+		std::fabs(coefficientsPlaneSed->values[2]) < 1e-6f) {
 		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 		return false;
 	}
-	heightTempFirst = std::fabs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
-	snprintf(buffer, sizeof(buffer), "%.2f", heightTempFirst); // 安全截断格式输出
+	localHeightTempFirst = std::fabs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
+	if (!(std::isfinite(localHeightTempFirst) && localHeightTempFirst > 10.0f &&
+		localHeightTempFirst < 10000.0f)) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
+	snprintf(buffer, sizeof(buffer), "%.2f", localHeightTempFirst);
 	EmitEvent(203, buffer);
 
-	if (heightTempFirst > heightTemp) {
-		pcl::transformPointCloud(*transformed_cloud, *transformed_cloud_2, transform_endY);
+	if (localHeightTempFirst > localHeightTemp) {
+		pcl::transformPointCloud(*transformed_cloud, *transformed_cloud_2, localEndY);
 		segPlane.setInputCloud(transformed_cloud_2);
 		segPlane.segment(*inliersPlaneX, *coefficientsPlaneSed);
 		if (inliersPlaneX->indices.size() == 0) {
 			EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 			return false;
 		}
-		if (coefficientsPlaneSed->values.size() < 4 || std::fabs(coefficientsPlaneSed->values[2]) < 1e-6f) {
+		if (coefficientsPlaneSed->values.size() < 4 ||
+			!std::isfinite(coefficientsPlaneSed->values[2]) ||
+			!std::isfinite(coefficientsPlaneSed->values[3]) ||
+			std::fabs(coefficientsPlaneSed->values[2]) < 1e-6f) {
 			EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
 			return false;
 		}
-		heightTemp = std::fabs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
-		snprintf(buffer, sizeof(buffer), "%.2f", heightTemp); // 安全截断格式输出
+		localHeightTemp = std::fabs(coefficientsPlaneSed->values[3] / coefficientsPlaneSed->values[2]);
+		if (!(std::isfinite(localHeightTemp) && localHeightTemp > 10.0f &&
+			localHeightTemp < 10000.0f)) {
+			EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+			return false;
+		}
+		snprintf(buffer, sizeof(buffer), "%.2f", localHeightTemp);
 		EmitEvent(204, buffer);
-		heightTempFirstFlag = false;
+		localHeightTempFirstFlag = false;
 	} else {
-		heightTemp = heightTempFirst;
+		localHeightTemp = localHeightTempFirst;
 	}
+	if (capturedNewBackground) {
+		pcl::io::savePLYFile("background.ply", *pclbacktemp);
+	}
+	transform_beginX.matrix() = localBeginX;
+	transform_endX.matrix() = localEndX;
+	transform_beginY.matrix() = localBeginY;
+	transform_endY.matrix() = localEndY;
+	heightTemp = localHeightTemp;
+	heightTempFirst = localHeightTempFirst;
+	heightTempFirstFlag = localHeightTempFirstFlag;
 	return true;
+	} catch (...) {
+		EmitEvent(400, "FAILED_TO_OBTAIN_THE_PLANE");
+		return false;
+	}
 }
 
 
@@ -888,6 +962,8 @@ Point depthTop[4];
 int npt[1] = { 4 };
 void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateData)
 {
+	try {
+	if (pstData == nullptr) return;
 	if (pstData->depthImg.size > 0) {
 		cv::Mat depthImage = cv::Mat(pstData->depthImg.height, pstData->depthImg.width, CV_16UC1,
 			pstData->depthImg.data);
@@ -963,6 +1039,9 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 		size_t point_count = pstData->pointCloud.size / (sizeof(float) * 3);
 		int w = pstData->pointCloud.width, h = pstData->pointCloud.height;
 		const float* raw = static_cast<const float*>(pstData->pointCloud.data);
+		const size_t expectedPointCount = static_cast<size_t>(std::max(0, w)) *
+			static_cast<size_t>(std::max(0, h));
+		if (raw == nullptr || w <= 0 || h <= 0 || point_count < expectedPointCount) return;
 		CloudTask t;
 		t.mode = requestBackground ? TaskMode_BackGround : TaskMode_GetVol;
 		t.width = w; t.height = h;
@@ -1015,6 +1094,8 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 		}
 		EmitEvent(0, "CAMERA_OPEN_SUCCESS");
 
+	}
+	} catch (...) {
 	}
 }
 
@@ -1232,6 +1313,7 @@ SIEANS_STATUS AppConnectByList(void)
 
 SIEANS_STATUS AppDisconnect(void)
 {
+	g_bgCalibrated = false;
 	AS_SDK_StopListener();
 	if (newdev != nullptr) {
 		AS_SDK_StopStream(newdev, 0);
@@ -1289,6 +1371,7 @@ SIEANS_STATUS AppStopCapture(void)
 
 SIEANS_STATUS AppRelease(void)
 {
+	g_bgCalibrated = false;
 	StopWorker();
 	AS_SDK_StopListener();
 	if (newdev != nullptr) {
