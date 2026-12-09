@@ -719,6 +719,7 @@ static void StopWorker()
 	if (g_workerThread.joinable()) g_workerThread.join();
 }
 
+#pragma managed(push, off)
 bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, pcl::PointCloud<pcl::PointXYZ>::Ptr output_cloud) {
 	try {
 	if (raw_data == nullptr || width <= 0 || height <= 0 || output_cloud == nullptr) return false;
@@ -954,17 +955,19 @@ bool ConvertToPCLCloudBackGround(const float* raw_data, int width, int height, p
 		return false;
 	}
 }
+#pragma managed(pop)
 
 
 
 Point depthBottom[4];
 Point depthTop[4];
 int npt[1] = { 4 };
+#pragma managed(push, off)
 void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateData)
 {
 	try {
 	if (pstData == nullptr) return;
-	if (pstData->depthImg.size > 0) {
+	if (pstData->depthImg.size > 0 && pstData->depthImg.data != nullptr && pstData->depthImg.width > 0 && pstData->depthImg.height > 0) {
 		cv::Mat depthImage = cv::Mat(pstData->depthImg.height, pstData->depthImg.width, CV_16UC1,
 			pstData->depthImg.data);
 		cv::Mat depth_img_pseudo_color;
@@ -1007,7 +1010,7 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 		}
 	}
 
-	if (pstData->rgbImg.size > 0) {
+	if (pstData->rgbImg.size > 0 && pstData->rgbImg.data != nullptr && pstData->rgbImg.width > 0 && pstData->rgbImg.height > 0) {
 		cv::Mat rgbImage = cv::Mat(pstData->rgbImg.height, pstData->rgbImg.width, CV_8UC3,pstData->rgbImg.data);
 		{
 			std::vector<cv::Point> rgbHighPoints;
@@ -1098,6 +1101,7 @@ void onNewFrame(AS_CAM_PTR pCamera, const AS_SDK_Data_s *pstData, void *privateD
 	} catch (...) {
 	}
 }
+#pragma managed(pop)
 
 void onAttached(AS_CAM_ATTR_S *attr, void *privateData)
 {
