@@ -289,9 +289,9 @@ namespace ContainerMeasurementSystem
             this.viewportTopBar.Controls.Add(this.btnDepth);
             this.viewportTopBar.Controls.Add(this.btnRgb);
             this.viewportTopBar.Controls.Add(this.lblViewMode);
-            this.viewportTopBar.Location = new System.Drawing.Point(1, 1);
+            this.viewportTopBar.Location = new System.Drawing.Point(12, 2);
             this.viewportTopBar.Name = "viewportTopBar";
-            this.viewportTopBar.Size = new System.Drawing.Size(698, 40);
+            this.viewportTopBar.Size = new System.Drawing.Size(676, 40);
             this.viewportTopBar.TabIndex = 1;
             //
             // btnDepth
@@ -306,7 +306,7 @@ namespace ContainerMeasurementSystem
             this.btnDepth.Font = new System.Drawing.Font("Microsoft YaHei UI", 8.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.btnDepth.HoverColor = System.Drawing.Color.FromArgb(51, 65, 85);
             this.btnDepth.HoverTextColor = System.Drawing.Color.White;
-            this.btnDepth.Location = new System.Drawing.Point(580, 6);
+            this.btnDepth.Location = new System.Drawing.Point(569, 6);
             this.btnDepth.Name = "btnDepth";
             this.btnDepth.Size = new System.Drawing.Size(104, 28);
             this.btnDepth.TabIndex = 1;
@@ -327,7 +327,7 @@ namespace ContainerMeasurementSystem
             this.btnRgb.Font = new System.Drawing.Font("Microsoft YaHei UI", 8.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.btnRgb.HoverColor = System.Drawing.Color.FromArgb(51, 65, 85);
             this.btnRgb.HoverTextColor = System.Drawing.Color.White;
-            this.btnRgb.Location = new System.Drawing.Point(476, 6);
+            this.btnRgb.Location = new System.Drawing.Point(465, 6);
             this.btnRgb.Name = "btnRgb";
             this.btnRgb.Size = new System.Drawing.Size(98, 28);
             this.btnRgb.TabIndex = 0;
@@ -341,7 +341,7 @@ namespace ContainerMeasurementSystem
             this.lblViewMode.BackColor = System.Drawing.Color.Transparent;
             this.lblViewMode.Font = new System.Drawing.Font("Microsoft YaHei UI", 9.5F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.lblViewMode.ForeColor = System.Drawing.Color.FromArgb(226, 232, 240);
-            this.lblViewMode.Location = new System.Drawing.Point(16, 6);
+            this.lblViewMode.Location = new System.Drawing.Point(5, 6);
             this.lblViewMode.Name = "lblViewMode";
             this.lblViewMode.Size = new System.Drawing.Size(240, 28);
             this.lblViewMode.TabIndex = 0;
