@@ -132,9 +132,11 @@ namespace ContainerMeasurementSystem
             this.btn_close.Name = "btn_close";
             this.btn_close.Size = new System.Drawing.Size(40, 36);
             this.btn_close.TabIndex = 4;
+            this.btn_close.TabStop = false;
             this.btn_close.Text = "×";
             this.btn_close.TextColor = System.Drawing.Color.FromArgb(71, 85, 105);
             this.btn_close.UseVisualStyleBackColor = false;
+            this.btn_close.Visible = false;
             this.btn_close.Click += new System.EventHandler(this.btn_close_Click);
             //
             // btn_help
@@ -145,7 +147,7 @@ namespace ContainerMeasurementSystem
             this.btn_help.Font = new System.Drawing.Font("Segoe UI", 14F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btn_help.HoverColor = System.Drawing.Color.FromArgb(241, 245, 249);
             this.btn_help.HoverTextColor = System.Drawing.Color.FromArgb(15, 23, 42);
-            this.btn_help.Location = new System.Drawing.Point(994, 11);
+            this.btn_help.Location = new System.Drawing.Point(1042, 11);
             this.btn_help.Name = "btn_help";
             this.btn_help.Size = new System.Drawing.Size(40, 36);
             this.btn_help.TabIndex = 3;
@@ -162,7 +164,7 @@ namespace ContainerMeasurementSystem
             this.btn_setting.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(134)));
             this.btn_setting.HoverColor = System.Drawing.Color.FromArgb(248, 250, 252);
             this.btn_setting.HoverTextColor = System.Drawing.Color.FromArgb(15, 23, 42);
-            this.btn_setting.Location = new System.Drawing.Point(896, 11);
+            this.btn_setting.Location = new System.Drawing.Point(944, 11);
             this.btn_setting.Name = "btn_setting";
             this.btn_setting.Size = new System.Drawing.Size(90, 36);
             this.btn_setting.TabIndex = 2;
@@ -179,7 +181,7 @@ namespace ContainerMeasurementSystem
             this.btn_lang.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btn_lang.HoverColor = System.Drawing.Color.FromArgb(239, 246, 255);
             this.btn_lang.HoverTextColor = System.Drawing.Color.FromArgb(37, 99, 235);
-            this.btn_lang.Location = new System.Drawing.Point(834, 11);
+            this.btn_lang.Location = new System.Drawing.Point(882, 11);
             this.btn_lang.Name = "btn_lang";
             this.btn_lang.Size = new System.Drawing.Size(54, 36);
             this.btn_lang.TabIndex = 1;
