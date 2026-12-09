@@ -14,6 +14,9 @@ namespace ContainerMeasurementSystem
         private bool _isDraggingHeader;
         private Point _headerDragOffset;
 
+        /// <summary>指示用户是否确认过恢复出厂 ROI，供主窗体在设置窗体关闭后提交。</summary>
+        public bool ResetRoiRequested { get; private set; }
+
         /// <summary>读取当前有效配置、连接触屏键盘并显示本地化设置界面。</summary>
         public FormSet()
         {
@@ -323,9 +326,60 @@ namespace ContainerMeasurementSystem
                 return;
             }
 
+            if (ResetRoiRequested)
+            {
+                Setting defaults = SieansVolumeSDK.CreateFactoryDefaultSetting();
+                RunMain.setting.backDistanceThreshold = defaults.backDistanceThreshold;
+                RunMain.setting.backMaxIterations = defaults.backMaxIterations;
+                RunMain.setting.heightAlarmCount = defaults.heightAlarmCount;
+                RunMain.setting.outlierRemovalMinNeighborsInRadius =
+                    defaults.outlierRemovalMinNeighborsInRadius;
+                RunMain.setting.fixLength = defaults.fixLength;
+                RunMain.setting.fixWidth = defaults.fixWidth;
+            }
+
             SaveConfiguration(normalizedRequestUrl);
             DialogResult = DialogResult.OK;
             Close();
+        }
+
+        /// <summary>确认后把可编辑参数预填为出厂值，并保留站点与服务器配置。</summary>
+        private void btnResetDefaults_Click(object sender, EventArgs e)
+        {
+            DialogResult result = MessageBox.Show(
+                this,
+                LanguageManager.GetText("FormSet.ResetConfirm.Message"),
+                LanguageManager.GetText("FormSet.ResetConfirm.Title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (result != DialogResult.Yes)
+            {
+                return;
+            }
+
+            Setting defaults = SieansVolumeSDK.CreateFactoryDefaultSetting();
+            inputLength.Text = defaults.cantainrLength.ToString(CultureInfo.InvariantCulture);
+            inputWidth.Text = defaults.cantainrWidth.ToString(CultureInfo.InvariantCulture);
+            inputHeight.Text = defaults.cantainrHeight.ToString(CultureInfo.InvariantCulture);
+            SetClampedValue(inputTopMarginLength, defaults.topMarginLength);
+            SetClampedValue(inputTopMarginWidth, defaults.topMarginWidth);
+            SetClampedValue(inputBottomMarginLength, defaults.bottomMarginLength);
+            SetClampedValue(inputBottomMarginWidth, defaults.bottomMarginWidth);
+            SetClampedValue(inputHeightFilter, defaults.heightFilter);
+            SetClampedValue(inputVolSize, defaults.volSize);
+            SetClampedValue(inputOutlierRemovalRadiusSearch, defaults.outlierRemovalRadiusSearch);
+            SetClampedValue(inputROILength, defaults.checkROILength);
+            SetClampedValue(inputROIWidth, defaults.checkROIWidth);
+            SetClampedValue(inputUpper, defaults.filterHeightUpper);
+            SetClampedValue(inputDown, defaults.filterHeightDown);
+            switchRdist.Checked = false;
+
+            if (string.IsNullOrWhiteSpace(inputDeviceNo.Text))
+            {
+                inputDeviceNo.Text = "101";
+            }
+
+            ResetRoiRequested = true;
         }
 
         /// <summary>以一次确认操作提交站点、箱规、算法与服务器配置。</summary>

@@ -71,6 +71,7 @@ namespace ContainerMeasurementSystem
             this.footerTopBorder = new System.Windows.Forms.Panel();
             this.btnCancel = new ContainerMeasurementSystem.ModernButton();
             this.btnSave = new ContainerMeasurementSystem.ModernButton();
+            this.btnResetDefaults = new ContainerMeasurementSystem.ModernButton();
             this.windowBar.SuspendLayout();
             this.generalCard.SuspendLayout();
             this.algorithmCard.SuspendLayout();
@@ -200,6 +201,7 @@ namespace ContainerMeasurementSystem
             //
             this.footerBar.BackColor = System.Drawing.Color.White;
             this.footerBar.Controls.Add(this.footerTopBorder);
+            this.footerBar.Controls.Add(this.btnResetDefaults);
             this.footerBar.Controls.Add(this.btnCancel);
             this.footerBar.Controls.Add(this.btnSave);
             this.footerBar.Location = new System.Drawing.Point(1, 627);
@@ -248,6 +250,22 @@ namespace ContainerMeasurementSystem
             this.btnSave.TextColor = System.Drawing.Color.White;
             this.btnSave.UseVisualStyleBackColor = false;
             this.btnSave.Click += new System.EventHandler(this.btnSave_Click);
+            //
+            // btnResetDefaults
+            //
+            this.btnResetDefaults.BorderColor = System.Drawing.Color.FromArgb(252, 165, 165);
+            this.btnResetDefaults.CornerRadius = 8;
+            this.btnResetDefaults.FillColor = System.Drawing.Color.White;
+            this.btnResetDefaults.HoverColor = System.Drawing.Color.FromArgb(254, 242, 242);
+            this.btnResetDefaults.HoverTextColor = System.Drawing.Color.FromArgb(185, 28, 28);
+            this.btnResetDefaults.Location = new System.Drawing.Point(20, 12);
+            this.btnResetDefaults.Name = "btnResetDefaults";
+            this.btnResetDefaults.Size = new System.Drawing.Size(156, 38);
+            this.btnResetDefaults.TabIndex = 2;
+            this.btnResetDefaults.Text = "恢复出厂设置";
+            this.btnResetDefaults.TextColor = System.Drawing.Color.FromArgb(220, 38, 38);
+            this.btnResetDefaults.UseVisualStyleBackColor = false;
+            this.btnResetDefaults.Click += new System.EventHandler(this.btnResetDefaults_Click);
             //
             // FormSet
             //
@@ -397,5 +415,6 @@ namespace ContainerMeasurementSystem
         private System.Windows.Forms.Panel footerTopBorder;
         private ModernButton btnCancel;
         private ModernButton btnSave;
+        private ModernButton btnResetDefaults;
     }
 }

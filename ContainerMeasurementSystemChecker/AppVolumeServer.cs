@@ -149,6 +149,56 @@ namespace ContainerMeasurementSystem
 
     public class SieansVolumeSDK 
     {
+        /// <summary>创建 SDK 参数的统一出厂默认值。</summary>
+        public static Setting CreateFactoryDefaultSetting()
+        {
+            Setting defaults = new Setting();
+            defaults.backDistanceThreshold = 2.0f;
+            defaults.backMaxIterations = 1000;
+            defaults.heightFilter = 10.0f;
+            defaults.heightAlarmCount = 100;
+            defaults.volSize = 2;
+            defaults.outlierRemovalRadiusSearch = 6.0f;
+            defaults.outlierRemovalMinNeighborsInRadius = 20;
+            defaults.checkROILength = 0.94f;
+            defaults.checkROIWidth = 0.80f;
+            defaults.filterHeightUpper = 300.0f;
+            defaults.filterHeightDown = 50.0f;
+            defaults.cantainrLength = 600.0f;
+            defaults.cantainrWidth = 400.0f;
+            defaults.cantainrHeight = 300.0f;
+            defaults.alignedAndOrdered = 0;
+            defaults.fixLength = 0.0f;
+            defaults.fixWidth = 0.0f;
+            defaults.topMarginLength = 50.0f;
+            defaults.topMarginWidth = 30.0f;
+            defaults.bottomMarginLength = 85.0f;
+            defaults.bottomMarginWidth = 60.0f;
+            return defaults;
+        }
+
+        /// <summary>创建安全 ROI 的统一出厂默认区域。</summary>
+        public static RearInfo CreateFactoryDefaultSafeRoi()
+        {
+            RearInfo defaults = new RearInfo();
+            defaults.left = 99;
+            defaults.top = 87;
+            defaults.width = 459;
+            defaults.height = 293;
+            return defaults;
+        }
+
+        /// <summary>创建背景 ROI 的统一出厂默认区域。</summary>
+        public static RearInfo CreateFactoryDefaultBackRoi()
+        {
+            RearInfo defaults = new RearInfo();
+            defaults.left = 225;
+            defaults.top = 162;
+            defaults.width = 216;
+            defaults.height = 129;
+            return defaults;
+        }
+
         //状态回调
         public delegate void StateReceiveHandler(bool connected,object objValue);
         public event StateReceiveHandler StateReceived;
@@ -244,27 +294,9 @@ namespace ContainerMeasurementSystem
             String filePath = @"./Config/volume.ini";
             IniUtility ini = new IniUtility(filePath);
 
-            setting.backDistanceThreshold = 5.0f;
-            setting.backMaxIterations = 1000;
-            setting.heightFilter = 10.0f;
-            setting.heightAlarmCount = 100;
-            setting.volSize = 2;
-            setting.outlierRemovalRadiusSearch = 10.0f;
-            setting.outlierRemovalMinNeighborsInRadius = 50;
-            setting.checkROILength = 0.75f;
-            setting.checkROIWidth = 0.8f;
-            setting.filterHeightUpper = 30.0f;
-            setting.filterHeightDown = 30.0f;
-            setting.cantainrHeight = 270.0f;
-            setting.cantainrLength = 560.0f;
-            setting.cantainrWidth = 355.0f;
-            setting.alignedAndOrdered = 0;
-            setting.fixLength = 0.0f;
-            setting.fixWidth = 0.0f;
-            setting.topMarginLength = 40.0f;
-            setting.topMarginWidth = 20.0f;
-            setting.bottomMarginLength = 75.0f;
-            setting.bottomMarginWidth = 55.0f;
+            setting = CreateFactoryDefaultSetting();
+            rearInfoSafe = CreateFactoryDefaultSafeRoi();
+            rearInfoBack = CreateFactoryDefaultBackRoi();
 
             if (File.Exists(filePath))
             {
@@ -285,10 +317,10 @@ namespace ContainerMeasurementSystem
                 setting.alignedAndOrdered = ReadInt(ini, "Param", "alignedAndOrdered", setting.alignedAndOrdered);
                 setting.fixLength = ReadFloat(ini, "Param", "fixLength", setting.fixLength);
                 setting.fixWidth = ReadFloat(ini, "Param", "fixWidth", setting.fixWidth);
-                setting.topMarginLength = ReadFloat(ini, "Param", "topMarginLength", 40.0f);
-                setting.topMarginWidth = ReadFloat(ini, "Param", "topMarginWidth", 20.0f);
-                setting.bottomMarginLength = ReadFloat(ini, "Param", "bottomMarginLength", 75.0f);
-                setting.bottomMarginWidth = ReadFloat(ini, "Param", "bottomMarginWidth", 55.0f);
+                setting.topMarginLength = ReadFloat(ini, "Param", "topMarginLength", setting.topMarginLength);
+                setting.topMarginWidth = ReadFloat(ini, "Param", "topMarginWidth", setting.topMarginWidth);
+                setting.bottomMarginLength = ReadFloat(ini, "Param", "bottomMarginLength", setting.bottomMarginLength);
+                setting.bottomMarginWidth = ReadFloat(ini, "Param", "bottomMarginWidth", setting.bottomMarginWidth);
 
                 rearInfoBack.left = ReadInt(ini, "BackROI", "left", 0);
                 rearInfoBack.top = ReadInt(ini, "BackROI", "top", 0);
@@ -298,6 +330,16 @@ namespace ContainerMeasurementSystem
                 rearInfoSafe.top = ReadInt(ini, "SafeROI", "top", 0);
                 rearInfoSafe.width = ReadInt(ini, "SafeROI", "width", 0);
                 rearInfoSafe.height = ReadInt(ini, "SafeROI", "height", 0);
+
+                if (rearInfoBack.width <= 0 || rearInfoBack.height <= 0)
+                {
+                    rearInfoBack = CreateFactoryDefaultBackRoi();
+                }
+
+                if (rearInfoSafe.width <= 0 || rearInfoSafe.height <= 0)
+                {
+                    rearInfoSafe = CreateFactoryDefaultSafeRoi();
+                }
             }
 
             SaveConfigure();
@@ -363,8 +405,24 @@ namespace ContainerMeasurementSystem
             ini.WriteValue("Param", "bottomMarginLength", setting.bottomMarginLength.ToString(CultureInfo.InvariantCulture));
             ini.WriteValue("Param", "bottomMarginWidth", setting.bottomMarginWidth.ToString(CultureInfo.InvariantCulture));
 
+            ini.WriteValue("SafeROI", "left", rearInfoSafe.left.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("SafeROI", "top", rearInfoSafe.top.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("SafeROI", "width", rearInfoSafe.width.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("SafeROI", "height", rearInfoSafe.height.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("BackROI", "left", rearInfoBack.left.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("BackROI", "top", rearInfoBack.top.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("BackROI", "width", rearInfoBack.width.ToString(CultureInfo.InvariantCulture));
+            ini.WriteValue("BackROI", "height", rearInfoBack.height.ToString(CultureInfo.InvariantCulture));
+        }
 
-
+        /// <summary>恢复 ROI 出厂区域，持久化到 INI，并同步到已初始化的 SDK。</summary>
+        public void ResetRoiToFactoryDefaults()
+        {
+            rearInfoSafe = CreateFactoryDefaultSafeRoi();
+            rearInfoBack = CreateFactoryDefaultBackRoi();
+            SaveConfigure();
+            WriteParam("safe", rearInfoSafe);
+            WriteParam("back", rearInfoBack);
         }
 
         /// <summary>切换下一轮测量请求标志。</summary>

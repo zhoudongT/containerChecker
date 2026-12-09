@@ -194,12 +194,12 @@ namespace ContainerMeasurementSystem
                     if (int.TryParse(ini.ReadValue("DeviceInfo", "CantianerWidth"), out int width))
                         RunMain.CantianerWidth = width;
                     else
-                        RunMain.CantianerWidth = 395;
+                        RunMain.CantianerWidth = 400;
 
                     if (int.TryParse(ini.ReadValue("DeviceInfo", "CantianerHeight"), out int height))
                         RunMain.CantianerHeight = height;
                     else
-                        RunMain.CantianerHeight = 270;
+                        RunMain.CantianerHeight = 300;
                 }
                 catch (Exception ex)
                 {
@@ -207,8 +207,8 @@ namespace ContainerMeasurementSystem
                     // 使用默认值
                     RunMain.DeviceNo = "101";
                     RunMain.CantianerLength = 600;
-                    RunMain.CantianerWidth = 395;
-                    RunMain.CantianerHeight = 270;
+                    RunMain.CantianerWidth = 400;
+                    RunMain.CantianerHeight = 300;
                 }
             } else {
 
@@ -217,10 +217,10 @@ namespace ContainerMeasurementSystem
                 RunMain.CantianerLength = 600;
                 ini.WriteValue("DeviceInfo", "CantianerLength", "600");
                 //底部滤波
-                RunMain.CantianerWidth = 395;
-                ini.WriteValue("DeviceInfo", "CantianerWidth", "395");
-                RunMain.CantianerHeight = 270;
-                ini.WriteValue("DeviceInfo", "CantianerHeight", "270");
+                RunMain.CantianerWidth = 400;
+                ini.WriteValue("DeviceInfo", "CantianerWidth", "400");
+                RunMain.CantianerHeight = 300;
+                ini.WriteValue("DeviceInfo", "CantianerHeight", "300");
             }
         }
 
@@ -360,7 +360,7 @@ namespace ContainerMeasurementSystem
                                     float length = (containerInfo.length > containerInfo.width) ? containerInfo.length : containerInfo.width;
                                     float width = (containerInfo.length > containerInfo.width) ? containerInfo.width : containerInfo.length;
 
-                                    if (Math.Abs(RunMain.CantianerLength - length) >= 8 || Math.Abs(RunMain.CantianerWidth - width) >= 8)
+                                    if (Math.Abs(RunMain.CantianerLength - length) >= 15 || Math.Abs(RunMain.CantianerWidth - width) >= 15)
                                     {
                                         alertMessage.Status = ModernStatusKind.Error;
                                         _statusTextKey = null;
@@ -725,9 +725,11 @@ namespace ContainerMeasurementSystem
         {
             string oldRequestUrl = Settings.Default.RequestUrl;
             DialogResult result;
+            bool resetRoi;
             using (FormSet formSet = new FormSet())
             {
                 result = formSet.ShowDialog(this);
+                resetRoi = formSet.ResetRoiRequested;
             }
 
             if (result != DialogResult.OK)
@@ -738,6 +740,12 @@ namespace ContainerMeasurementSystem
             sieansVolumeSDK.setting = RunMain.setting;
             sieansVolumeSDK.SaveConfigure();
             sieansVolumeSDK.WriteParam("setting", RunMain.setting);
+
+            if (resetRoi)
+            {
+                sieansVolumeSDK.ResetRoiToFactoryDefaults();
+                ResetVolumeStabilizer();
+            }
 
             string newRequestUrl = Settings.Default.RequestUrl;
             if (!string.Equals(oldRequestUrl, newRequestUrl, StringComparison.Ordinal))
