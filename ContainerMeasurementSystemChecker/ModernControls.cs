@@ -53,9 +53,9 @@ namespace ContainerMeasurementSystem
         }
 
         /// <summary>把逻辑像素按控件当前 DPI 转成设备像素。</summary>
-        public static float Scale(Control control, float logicalPixels)
+        public static float Scale(Graphics graphics, float logicalPixels)
         {
-            return logicalPixels * control.DeviceDpi / 96f;
+            return logicalPixels * (graphics == null ? 96f : graphics.DpiX) / 96f;
         }
 
         /// <summary>沿父级控件查找圆角控件外部应显示的实心环绕色。</summary>
@@ -158,7 +158,7 @@ namespace ContainerMeasurementSystem
             Color surroundingColor = Parent == null ? SystemColors.Control : Parent.BackColor;
             e.Graphics.Clear(surroundingColor);
 
-            float radius = ModernControlDrawing.Scale(this, _cornerRadius);
+            float radius = ModernControlDrawing.Scale(e.Graphics, _cornerRadius);
             RectangleF bounds = new RectangleF(0f, 0f, Math.Max(0f, Width - 1f), Math.Max(0f, Height - 1f));
             using (GraphicsPath path = ModernControlDrawing.CreateRoundedPath(bounds, radius))
             using (SolidBrush brush = new SolidBrush(_fillColor))
@@ -177,9 +177,9 @@ namespace ContainerMeasurementSystem
             }
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            float thickness = ModernControlDrawing.Scale(this, _borderThickness);
+            float thickness = ModernControlDrawing.Scale(e.Graphics, _borderThickness);
             float inset = thickness / 2f;
-            float radius = ModernControlDrawing.Scale(this, _cornerRadius);
+            float radius = ModernControlDrawing.Scale(e.Graphics, _cornerRadius);
             RectangleF bounds = new RectangleF(
                 inset,
                 inset,
@@ -434,14 +434,14 @@ namespace ContainerMeasurementSystem
                 borderThickness = _activeBorderThickness;
             }
 
-            float scaledBorder = ModernControlDrawing.Scale(this, borderThickness);
+            float scaledBorder = ModernControlDrawing.Scale(graphics, borderThickness);
             float inset = scaledBorder / 2f;
             RectangleF bounds = new RectangleF(
                 inset,
                 inset,
                 Math.Max(0f, Width - scaledBorder - 1f),
                 Math.Max(0f, Height - scaledBorder - 1f));
-            float radius = ModernControlDrawing.Scale(this, _cornerRadius);
+            float radius = ModernControlDrawing.Scale(graphics, _cornerRadius);
             using (GraphicsPath path = ModernControlDrawing.CreateRoundedPath(bounds, radius))
             using (SolidBrush fillBrush = new SolidBrush(fill))
             using (Pen borderPen = new Pen(border, scaledBorder))
@@ -510,7 +510,7 @@ namespace ContainerMeasurementSystem
         {
             e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            float trackHeight = Math.Min(ModernControlDrawing.Scale(this, 14f), Height);
+            float trackHeight = Math.Min(ModernControlDrawing.Scale(e.Graphics, 14f), Height);
             RectangleF trackBounds = new RectangleF(0f, (Height - trackHeight) / 2f, Width, trackHeight);
             using (GraphicsPath trackPath = ModernControlDrawing.CreateRoundedPath(trackBounds, trackHeight / 2f))
             using (SolidBrush trackBrush = new SolidBrush(Color.FromArgb(226, 232, 240)))
@@ -613,7 +613,7 @@ namespace ContainerMeasurementSystem
             RectangleF bounds = new RectangleF(0f, 0f, Math.Max(0f, Width - 1f), Math.Max(0f, Height - 1f));
             using (GraphicsPath path = ModernControlDrawing.CreateRoundedPath(
                 bounds,
-                ModernControlDrawing.Scale(this, 8f)))
+                ModernControlDrawing.Scale(e.Graphics, 8f)))
             using (SolidBrush surfaceBrush = new SolidBrush(surfaceColor))
             using (Pen borderPen = new Pen(ModernControlDrawing.Blend(surfaceColor, statusColor, 0.25f), 1f))
             {
@@ -621,9 +621,9 @@ namespace ContainerMeasurementSystem
                 e.Graphics.DrawPath(borderPen, path);
             }
 
-            float dotSize = ModernControlDrawing.Scale(this, 9f);
+            float dotSize = ModernControlDrawing.Scale(e.Graphics, 9f);
             RectangleF dotBounds = new RectangleF(
-                ModernControlDrawing.Scale(this, 12f),
+                ModernControlDrawing.Scale(e.Graphics, 12f),
                 (Height - dotSize) / 2f,
                 dotSize,
                 dotSize);
@@ -633,9 +633,9 @@ namespace ContainerMeasurementSystem
             }
 
             RectangleF textBounds = new RectangleF(
-                dotBounds.Right + ModernControlDrawing.Scale(this, 9f),
+                dotBounds.Right + ModernControlDrawing.Scale(e.Graphics, 9f),
                 0f,
-                Math.Max(0f, Width - dotBounds.Right - ModernControlDrawing.Scale(this, 18f)),
+                Math.Max(0f, Width - dotBounds.Right - ModernControlDrawing.Scale(e.Graphics, 18f)),
                 Height);
             using (StringFormat format = new StringFormat())
             using (SolidBrush textBrush = new SolidBrush(ForeColor))
@@ -764,7 +764,7 @@ namespace ContainerMeasurementSystem
         {
             e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            float inset = ModernControlDrawing.Scale(this, 1f);
+            float inset = ModernControlDrawing.Scale(e.Graphics, 1f);
             RectangleF trackBounds = new RectangleF(inset, inset, Width - inset * 2f, Height - inset * 2f);
             Color trackColor = !Enabled
                 ? Color.FromArgb(226, 232, 240)
@@ -778,7 +778,7 @@ namespace ContainerMeasurementSystem
                 e.Graphics.FillPath(trackBrush, path);
             }
 
-            float thumbInset = ModernControlDrawing.Scale(this, 3f);
+            float thumbInset = ModernControlDrawing.Scale(e.Graphics, 3f);
             float thumbSize = Math.Max(2f, Height - thumbInset * 2f);
             float travel = Math.Max(0f, Width - thumbInset * 2f - thumbSize);
             RectangleF thumbBounds = new RectangleF(
@@ -1105,7 +1105,7 @@ namespace ContainerMeasurementSystem
             e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Color border = _hasFocus ? Color.FromArgb(37, 99, 235) : _borderColor;
-            float thickness = ModernControlDrawing.Scale(this, _hasFocus ? 2f : 1f);
+            float thickness = ModernControlDrawing.Scale(e.Graphics, _hasFocus ? 2f : 1f);
             float inset = thickness / 2f;
             RectangleF bounds = new RectangleF(
                 inset,
@@ -1114,7 +1114,7 @@ namespace ContainerMeasurementSystem
                 Math.Max(0f, Height - thickness - 1f));
             using (GraphicsPath path = ModernControlDrawing.CreateRoundedPath(
                 bounds,
-                ModernControlDrawing.Scale(this, 8f)))
+                ModernControlDrawing.Scale(e.Graphics, 8f)))
             using (SolidBrush fillBrush = new SolidBrush(Color.White))
             using (Pen borderPen = new Pen(border, thickness))
             {
@@ -1339,7 +1339,7 @@ namespace ContainerMeasurementSystem
             e.Graphics.Clear(ModernControlDrawing.GetSurroundingColor(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Color border = _hasFocus ? Color.FromArgb(37, 99, 235) : _borderColor;
-            float thickness = ModernControlDrawing.Scale(this, _hasFocus ? 2f : 1f);
+            float thickness = ModernControlDrawing.Scale(e.Graphics, _hasFocus ? 2f : 1f);
             float inset = thickness / 2f;
             RectangleF bounds = new RectangleF(
                 inset,
@@ -1348,7 +1348,7 @@ namespace ContainerMeasurementSystem
                 Math.Max(0f, Height - thickness - 1f));
             using (GraphicsPath path = ModernControlDrawing.CreateRoundedPath(
                 bounds,
-                ModernControlDrawing.Scale(this, 8f)))
+                ModernControlDrawing.Scale(e.Graphics, 8f)))
             using (SolidBrush fillBrush = new SolidBrush(Color.White))
             using (Pen borderPen = new Pen(border, thickness))
             {
